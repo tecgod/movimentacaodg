@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Produção de Goma</title>
+<title>Produção Divina Goma</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f4;color:#14302c;padding-bottom:76px}
@@ -68,7 +68,7 @@ select{width:100%;padding:11px;font-size:15px;border:2px solid #d5e3e0;border-ra
 </style>
 </head>
 <body>
-<header>🏭 Produção de Goma<small id="sub">carregando...</small></header>
+<header>🏭 Produção Divina Goma<small id="sub">carregando...</small></header>
 <main id="app"></main>
 <nav>
 <button data-v="lancar"><b>➕</b>Lançar</button>
@@ -290,7 +290,7 @@ function telaDash(){
   <div class="lbl">Ordenar os dias por</div><div class="chips">${ord('data','Data')}${ord('prod','Maior produção')}${ord('vend','Mais vendeu')}${ord('ent','Maior entrega')}${ord('saldo','Maior saldo')}</div>
   ${sel('vendedor','Todos os vendedores',REL.vend,'vend')}${sel('cliente','Todos os clientes',REL.cli,'cli')}
   <button class="save" style="background:#0f766e;margin-top:12px" onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>
-  <div class="onlyprint"><h2 style="margin:0">Relatório de Produção de Goma</h2><div>Período: ${br(de)} a ${br(ate)}${REL.vend?' · Vendedor: '+esc(REL.vend):''}${REL.cli?' · Cliente: '+esc(REL.cli):''}</div></div>
+  <div class="onlyprint"><h2 style="margin:0">Relatório de Produção Divina Goma</h2><div>Período: ${br(de)} a ${br(ate)}${REL.vend?' · Vendedor: '+esc(REL.vend):''}${REL.cli?' · Cliente: '+esc(REL.cli):''}</div></div>
   <div class="card"><h3>Resumo de ${br(de)} a ${br(ate)}</h3><div class="kpis">${kpi('Saldo no início do período',R.length?R[0].ant:0)}${kpi('Produzido',T0.p)}${kpi('Média por dia de produção',T0.p/dp)}${kpi('Saiu com vendedores',T0.s)}${kpi('Retornou',T0.rt)}${kpi('Vendido pelos vendedores',T0.v)}${kpi('Saída p/ entrega',T0.e)}${kpi('SALDO NO FIM DO PERÍODO',R.length?R[R.length-1].fim:0,'dest')}</div>
   <div class="lbl">Taxa de retorno: <b>${T0.s?num(T0.rt/T0.s*100):0}%</b> do que saiu com vendedores voltou${REL.vend||REL.cli?' <br>Filtro ativo: vale para saída, retorno, vendido e entrega. Produção e saldo são da fábrica toda.':''}</div></div>
   ${dest?`<div class="card"><h3>Destaques do período</h3><div class="kpis">${dest}</div></div>`:''}
