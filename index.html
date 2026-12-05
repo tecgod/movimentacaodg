@@ -92,6 +92,9 @@ h3{font-size:14px;color:#3d5a55;font-weight:700;margin:0 0 12px}
 details summary{cursor:pointer;font-weight:600;color:#0f766e;padding:8px 0}
 .chip{padding:8px 13px;font-size:14px;border-width:1px}
 .btn{border-width:1px}
+nav button b{position:relative;display:block}
+.bd{position:absolute;top:-4px;right:-12px;background:#f59e0b;color:#fff;font-size:10px;font-style:normal;border-radius:99px;padding:1px 6px;font-weight:700}
+nav button.pend{color:#b45309;font-weight:700}
 </style>
 </head>
 <body>
@@ -101,6 +104,7 @@ details summary{cursor:pointer;font-weight:600;color:#0f766e;padding:8px 0}
 <button data-v="lancar"><b>➕</b>Lançar</button>
 <button data-v="dia"><b>📋</b>Dia</button>
 <button data-v="dash"><b>📊</b>Relatórios</button>
+<button data-v="enviar" id="nvenv"><b>📤</b>Enviar</button>
 <button data-v="backup"><b>⚙️</b>Ajustes</button>
 </nav>
 <div id="modal" onclick="if(event.target===this)fechaPick()"><div id="sheet"></div></div>
@@ -108,7 +112,7 @@ details summary{cursor:pointer;font-weight:600;color:#0f766e;padding:8px 0}
 
 <script>
 const T={PRODUCAO:{n:'Produção',i:'🏭',s:1},SAIDA:{n:'Saída p/ vendedor',i:'🚚',s:-1},RETORNO:{n:'Retorno do vendedor',i:'↩️',s:1},ENTREGA:{n:'Saída p/ entrega',i:'📦',s:-1},SALDO:{n:'Saldo inicial / sobra',i:'⚖️',s:1},BRINDE:{n:'Brinde',i:'🎁',s:-1}};
-const PESSOA=['SAIDA','RETORNO','ENTREGA'];
+const PESSOA=['SAIDA','RETORNO','ENTREGA','BRINDE'];
 const FARDO=10;
 let D=[],CAD={vendedor:[],cliente:[]},pessoa='',editId=null,pickQ='',PL=[],view='lancar',tipo='PRODUCAO',un='kg',val='',obs='',dataLanc=hoje(),dia=hoje(),per=14;
 
@@ -176,6 +180,8 @@ async function apiSrv(fn,real,a){
   const r=await srv(real,a);
   if(fn==='restaurar'||fn==='zerar'){PEND=[];DEL=[];PCAD={vendedor:[],cliente:[]};persiste();BASE_OK=false}
   return r}
+function navEnviar(){const b=document.getElementById('nvenv');if(!b)return;const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;
+  b.style.display=(GS||getUrl())?'':'none';b.innerHTML='<b>📤'+(n?'<i class="bd">'+n+'</i>':'')+'</b>Enviar';b.classList.toggle('pend',n>0)}
 function pendBar(){const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;if(!n||(!GS&&!getUrl()))return'';
   return`<div class="card noprint" style="background:#fef3c7"><div class="row"><div style="flex:1"><b>⏳ ${PEND.length} lançamento(s) aguardando envio</b>${DEL.length?'<br><small>'+DEL.length+' exclusão(ões) pendente(s)</small>':''}<br><small>Estão só neste aparelho até você enviar.</small></div><button class="save" style="width:auto;padding:12px 16px;font-size:15px" onclick="enviarPend()">📤 Enviar</button></div></div>`}
 async function enviarPend(){if(!PEND.length&&!DEL.length&&!PCAD.vendedor.length&&!PCAD.cliente.length){toast('Nada para enviar');return}
@@ -205,11 +211,19 @@ async function carregar(){try{D=await api('listar');CAD=await api('cadastros')}c
   subtitulo();render()}
 
 // ---------- cálculos ----------
-function resumo(d){
-  const ant=D.filter(m=>m.data<d).reduce((a,m)=>a+T[m.tipo].s*m.kg,0);
-  const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,BRINDE:0};
-  D.filter(m=>m.data===d).forEach(m=>x[m.tipo]+=m.kg);
-  return{ant,...x,vend:x.SAIDA-x.RETORNO,fim:ant+x.PRODUCAO+x.SALDO-x.SAIDA+x.RETORNO-x.ENTREGA-x.BRINDE}}
+let _cD=null,_cG=null;
+function grupos(){if(_cD===D)return _cG;const g={};D.forEach(m=>{(g[m.data]=g[m.data]||[]).push(m)});_cD=D;_cG=g;return g}
+// Um dia: o brinde que o vendedor deu já saiu junto com o que ele levou (não baixa duas vezes do estoque)
+function dia_(L){const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,BRINDE:0},pp={};
+  L.forEach(m=>{x[m.tipo]+=m.kg;if(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE'){const q=pp[m.pessoa||'']=pp[m.pessoa||'']||{s:0,r:0,b:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg}});
+  let cob=0,extra=0;Object.keys(pp).forEach(k=>{const q=pp[k],c=Math.min(q.b,Math.max(0,q.s-q.r));cob+=c;extra+=q.b-c});
+  return{...x,cob,extra,vend:x.SAIDA-x.RETORNO-cob,net:x.PRODUCAO+x.SALDO-x.SAIDA+x.RETORNO-x.ENTREGA-extra}}
+function resumo(d){const g=grupos();let ant=0;Object.keys(g).forEach(k=>{if(k<d)ant+=dia_(g[k]).net});
+  const r=dia_(g[d]||[]);return{ant,...r,fim:ant+r.net}}
+function porVendDias(de,ate){const g=grupos(),o={};
+  Object.keys(g).filter(k=>k>=de&&k<=ate).forEach(k=>{const pp={};
+    g[k].forEach(m=>{if((m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa){const q=pp[m.pessoa]=pp[m.pessoa]||{s:0,r:0,b:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg}});
+    Object.keys(pp).forEach(n=>{const q=pp[n],c=Math.min(q.b,Math.max(0,q.s-q.r)),t=o[n]=o[n]||{s:0,r:0,b:0,v:0};t.s+=q.s;t.r+=q.r;t.b+=q.b;t.v+=q.s-q.r-c})});return o}
 function porPessoa(lista,tipos){const o={};lista.filter(m=>tipos.includes(m.tipo)&&m.pessoa).forEach(m=>{
   o[m.pessoa]=o[m.pessoa]||{s:0,r:0,e:0};if(m.tipo==='SAIDA')o[m.pessoa].s+=m.kg;else if(m.tipo==='RETORNO')o[m.pessoa].r+=m.kg;else o[m.pessoa].e+=m.kg});return o}
 function kpi(l,kg,cl=''){return`<div class="kpi ${cl}"><span>${l}</span><b>${num(kg)} kg</b><small>${kg>=FARDO?fmt(kg).split('(')[1].replace(')',''):''}</small></div>`}
@@ -220,7 +234,7 @@ function render(){
   const a=document.getElementById('app');
   a.innerHTML=pendBar()+(view==='lancar'?telaLancar():view==='dia'?telaDia():view==='dash'?telaDash():telaBackup());
   if(view==='lancar')prev();
-  window.scrollTo(0,0)}
+  navEnviar();window.scrollTo(0,0)}
 
 function kgDigitado(){const n=parseFloat(String(val).replace(',','.'));return isNaN(n)?0:r2(n*(un==='fardo'?FARDO:1))}
 
@@ -228,7 +242,7 @@ function telaLancar(){
   const r=resumo(dataLanc);
   return`<div class="card">${editId?`<div class="kpi" style="background:#fef3c7;margin-bottom:10px"><span>✏️ Editando um lançamento já salvo</span><button class="btn" style="margin-top:6px;padding:8px" onclick="cancelaEdicao()">Cancelar edição</button></div>`:''}<h3>O que aconteceu?</h3><div class="grid">`+
   Object.keys(T).map(k=>`<button class="btn ${tipo===k?'on':''}" onclick="setTipo('${k}')">${T[k].i}<br>${T[k].n}</button>`).join('')+`</div>`+
-  (PESSOA.includes(tipo)?`<div class="lbl">${tipo==='ENTREGA'?'Cliente':'Vendedor'}</div><button class="btn ${pessoa?'on':''}" style="width:100%;text-align:left;padding:14px;font-size:17px" onclick="abrirPick()">${pessoa?'👤 '+esc(pessoa):'Toque para escolher ▾'}</button>`:'')+
+  (PESSOA.includes(tipo)?`<div class="lbl">${tipo==='ENTREGA'?'Cliente':tipo==='BRINDE'?'Quem deu o brinde':'Vendedor'}</div><button class="btn ${pessoa?'on':''}" style="width:100%;text-align:left;padding:14px;font-size:17px" onclick="abrirPick()">${pessoa?'👤 '+esc(pessoa):'Toque para escolher ▾'}</button>`:'')+
   `<div class="lbl">Quantidade</div>
   <div class="grid" style="margin-bottom:8px"><button class="btn ${un==='kg'?'on':''}" onclick="un='kg';render()">Quilos</button><button class="btn ${un==='fardo'?'on':''}" onclick="un='fardo';render()">Fardos (×10 kg)</button></div>
   <input type="number" inputmode="decimal" class="big" id="qtd" value="${val}" oninput="val=this.value;prev()" placeholder="0">
@@ -286,7 +300,7 @@ function fard(n){n=Math.abs(r2(n));const f=Math.floor(n/FARDO),r=r2(n-f*FARDO);r
 function telaDia(){
   const r=resumo(dia),L=D.filter(m=>m.data===dia).sort((a,b)=>a.hora<b.hora?-1:1);
   const ln=(sg,tx,kg,c)=>`<div class="ex"><span class="sg" style="background:${c}22;color:${c}">${sg}</span><span class="tx">${tx}</span><span class="vl">${kg?num(kg)+' kg':'<span style="color:#a8bdb9;font-weight:400">-</span>'}<small>${fard(kg)}</small></span></div>`;
-  const pv=porPessoa(L,['SAIDA','RETORNO']),pc=porPessoa(L,['ENTREGA']);
+  const pv=porVendDias(dia,dia),pc=porPessoa(L,['ENTREGA']);
   return`<div class="card"><div class="row noprint"><button class="chip" onclick="mudaDia(-1)">◀</button><input type="date" value="${dia}" onchange="dia=this.value;render()"><button class="chip" onclick="mudaDia(1)">▶</button></div>
   <h3 style="margin-top:14px">Resumo de ${br(dia)}</h3>
   ${ln('',`Saldo do dia anterior`,r.ant,'#7a9a95')}
@@ -295,10 +309,10 @@ function telaDia(){
   ${ln('-','Saiu com vendedores',r.SAIDA,COR.v)}
   ${ln('+','Voltou dos vendedores',r.RETORNO,COR.p)}
   ${ln('-','Saída para entrega',r.ENTREGA,COR.e)}
-  ${r.BRINDE?ln('-','Brindes dados',r.BRINDE,COR.x):''}
+  ${r.extra?ln('-','Brindes (do estoque da fábrica)',r.extra,COR.x):''}
   <div class="fim"><div>Saldo no fim do dia<small>amanhã começa com este saldo</small></div><div style="text-align:right"><b>${num(r.fim)} kg</b><small>${fard(r.fim)}</small></div></div>
-  ${r.SAIDA?`<div class="lbl">Os vendedores levaram ${num(r.SAIDA)} kg e venderam <b>${num(r.vend)} kg</b>.</div>`:''}</div>`+
-  (Object.keys(pv).length?`<div class="card"><h3>Vendedores</h3>`+Object.keys(pv).map(v=>`<div class="li"><div><b>${esc(v)}</b><small>levou ${num(pv[v].s)} kg · voltou ${num(pv[v].r)} kg</small></div><b>vendeu ${num(pv[v].s-pv[v].r)} kg</b></div>`).join('')+`</div>`:'')+
+  ${r.SAIDA?`<div class="lbl">Os vendedores levaram ${num(r.SAIDA)} kg e venderam <b>${num(r.vend)} kg</b>.</div>`:''}${r.BRINDE?`<div class="lbl">🎁 Brindes do dia: <b>${num(r.BRINDE)} kg</b>${r.cob?' ('+num(r.cob)+' kg do que os vendedores levaram'+(r.extra?' e '+num(r.extra)+' kg do estoque da fábrica':'')+')':(r.extra?' (do estoque da fábrica)':'')}</div>`:''}</div>`+
+  (Object.keys(pv).length?`<div class="card"><h3>Vendedores</h3>`+Object.keys(pv).map(v=>`<div class="li"><div><b>${esc(v)}</b><small>levou ${num(pv[v].s)} kg · voltou ${num(pv[v].r)} kg${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}</small></div><b>vendeu ${num(pv[v].v)} kg</b></div>`).join('')+`</div>`:'')+
   (Object.keys(pc).length?`<div class="card"><h3>Entregas a clientes</h3>`+Object.keys(pc).map(c=>`<div class="li"><b>${esc(c)}</b><b>${num(pc[c].e)} kg</b></div>`).join('')+`</div>`:'')+
   `<div class="card"><h3>Movimentos do dia</h3>`+(L.length?L.map(m=>`<div class="mov"><span style="font-size:22px">${T[m.tipo].i}</span><div><b>${T[m.tipo].n}</b>${m.pessoa?' · '+esc(m.pessoa):''}<small>${m.hora}${m.obs?' · '+esc(m.obs):''}</small></div><b>${num(m.kg)} kg</b><button class="x noprint" style="background:#e0f2fe;color:#0369a1" onclick="editar('${m.id}')">✏️</button><button class="x noprint" onclick="apagar('${m.id}')">✕</button></div>`).join(''):'<div class="vazio">Nenhum lançamento neste dia</div>')+`</div>
   <button class="save noprint" style="background:#0f766e" onclick="window.print()">🖨️ Imprimir / salvar PDF</button>`}
@@ -317,11 +331,13 @@ const DSEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 function addDias(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv')}
 function periodo(de,ate){
   const dias=[];for(let d=de,i=0;d<=ate&&i<400;i++){dias.push(d);d=addDias(d,1)}
-  const soma=(L,t,p)=>L.filter(m=>m.tipo===t&&(!p||m.pessoa===p)).reduce((a,m)=>a+m.kg,0);
-  const R=dias.map(d=>{const r=resumo(d),L=D.filter(m=>m.data===d);
-    const s=REL.vend?soma(L,'SAIDA',REL.vend):r.SAIDA,rt=REL.vend?soma(L,'RETORNO',REL.vend):r.RETORNO,e=REL.cli?soma(L,'ENTREGA',REL.cli):r.ENTREGA;
-    return{d,ant:r.ant,p:r.PRODUCAO,aj:r.SALDO-r.BRINDE,perda:r.BRINDE,s,rt,v:s-rt,e,sv:s-rt+e+r.BRINDE,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.BRINDE}});
-  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,v:a.v+r.v,e:a.e+r.e,aj:a.aj+r.aj,perda:a.perda+r.perda}),{p:0,s:0,rt:0,v:0,e:0,aj:0,perda:0});
+  const g=grupos();
+  const R=dias.map(d=>{const r=resumo(d),L=g[d]||[];
+    let s=r.SAIDA,rt=r.RETORNO,b=r.BRINDE,v=r.vend,e=r.ENTREGA;
+    if(REL.vend){const f=dia_(L.filter(m=>(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa===REL.vend));s=f.SAIDA;rt=f.RETORNO;b=f.BRINDE;v=f.vend}
+    if(REL.cli)e=L.filter(m=>m.tipo==='ENTREGA'&&m.pessoa===REL.cli).reduce((a,m)=>a+m.kg,0);
+    return{d,ant:r.ant,p:r.PRODUCAO,s,rt,b,v,e,sv:v+e+b,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.BRINDE}});
+  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,b:a.b+r.b,v:a.v+r.v,e:a.e+r.e}),{p:0,s:0,rt:0,b:0,v:0,e:0});
   return{dias,R,T0}}
 function delta(a,b){if(!b)return a>0?'<small class="up">novo no período</small>':'<small>&nbsp;</small>';const p=(a-b)/b*100;
   if(Math.abs(p)<0.5)return'<small>igual ao período anterior</small>';
@@ -354,14 +370,14 @@ function telaDash(){
   if(T0.s)ins.push(`↩️ Os vendedores devolveram <b>${pct(T0.rt/T0.s*100)}%</b> do que levaram.`);
   if(cobre!==null)ins.push(`📦 O saldo atual dura cerca de <b>${d1(cobre)} dias</b>, no ritmo de saída deste período.`);
   if(wmax>0&&n>=7)ins.push(`📅 ${DSEM[wbest]} é o dia da semana que mais sai goma (média de ${num(wmax)} kg).`);
-  if(T0.perda>0)ins.push(`🎁 Brindes no período: <b>${num(T0.perda)} kg</b>${T0.p?' ('+pct(T0.perda/T0.p*100)+'% do que foi produzido)':''}.`);
+  if(T0.b>0)ins.push(`🎁 Brindes no período: <b>${num(T0.b)} kg</b>${T0.p?' ('+pct(T0.b/T0.p*100)+'% do que foi produzido)':''}.`);
   const bk=n<=31?1:7,B=[];for(let i=0;i<R.length;i+=bk){const g=R.slice(i,i+bk),sm=k=>g.reduce((a,r)=>a+r[k],0);B.push({lab:curto(g[0].d),p:sm('p'),sv:sm('sv'),fim:g[g.length-1].fim})}
-  const parts=[{l:'Vendido pelos vendedores',v:T0.v,c:COR.v},{l:'Entregas a clientes',v:T0.e,c:COR.e},{l:'Brindes',v:T0.perda,c:COR.x}].filter(p=>p.v>0);
+  const parts=[{l:'Vendido pelos vendedores',v:T0.v,c:COR.v},{l:'Entregas a clientes',v:T0.e,c:COR.e},{l:'Brindes',v:T0.b,c:COR.x}].filter(p=>p.v>0);
   const key={data:'d',prod:'p',vend:'v',ent:'e',saldo:'fim'}[REL.ord];
   const linhas=R.filter(r=>r.mov>0).sort((a,b)=>REL.ord==='data'?(a.d<b.d?-1:1):b[key]-a[key]);
-  const Lp=D.filter(m=>m.data>=de&&m.data<=ate),pv=porPessoa(Lp,['SAIDA','RETORNO']),pc=porPessoa(Lp,['ENTREGA']);
-  const vs=Object.keys(pv).sort((a,b)=>(pv[b].s-pv[b].r)-(pv[a].s-pv[a].r)),cs=Object.keys(pc).sort((a,b)=>pc[b].e-pc[a].e);
-  const mv=Math.max(1,...vs.map(v=>pv[v].s-pv[v].r)),mc=Math.max(1,...cs.map(c=>pc[c].e));
+  const Lp=D.filter(m=>m.data>=de&&m.data<=ate),pv=porVendDias(de,ate),pc=porPessoa(Lp,['ENTREGA']);
+  const vs=Object.keys(pv).sort((a,b)=>pv[b].v-pv[a].v),cs=Object.keys(pc).sort((a,b)=>pc[b].e-pc[a].e);
+  const mv=Math.max(1,...vs.map(v=>pv[v].v)),mc=Math.max(1,...cs.map(c=>pc[c].e));
   const chip=(p,t)=>`<button class="chip ${REL.pre===p?'on':''}" onclick="preset('${p}')">${t}</button>`;
   const ord=(o,t)=>`<button class="chip ${REL.ord===o?'on':''}" onclick="REL.ord='${o}';render()">${t}</button>`;
   const sel=(k,rot,v,campo)=>`<select onchange="REL.${campo}=this.value;render()"><option value="">${rot}</option>${nomes(k).map(x=>`<option value="${esc(x)}" ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
@@ -375,10 +391,10 @@ function telaDash(){
   <div class="card"><h3>Produção, saídas e saldo${bk>1?' (por semana)':''}</h3>${R.length?svgPrincipal(B):''}<div class="leg"><span><i style="background:${COR.p}"></i>Produzido</span><span><i style="background:${COR.v}"></i>Saiu (vendido + entregas)</span><span><i style="background:${COR.s}"></i>Saldo final</span></div></div>
   ${parts.length?`<div class="card"><h3>Para onde foi a goma</h3>${svgDonut(parts)}</div>`:''}
   ${wmax>0?`<div class="card"><h3>Saída média por dia da semana (kg)</h3>${[1,2,3,4,5,6,0].map(w=>`<div class="hb"><span>${DSEM[w].slice(0,3)}</span><div class="t"><i style="width:${wm[w]/wmax*100}%;background:${w===wbest?COR.v:COR.p}"></i></div><b>${num(wm[w])}</b></div>`).join('')}</div>`:''}
-  <div class="card"><h3>Vendedores</h3>${vs.length?vs.map(v=>{const x=pv[v].s-pv[v].r;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%;background:${COR.v}"></i></div><b>${num(x)} kg<br><small style="font-weight:400">voltou ${pv[v].s?pct(pv[v].r/pv[v].s*100):0}%</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
+  <div class="card"><h3>Vendedores</h3>${vs.length?vs.map(v=>{const x=pv[v].v;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%;background:${COR.v}"></i></div><b>${num(x)} kg<br><small style="font-weight:400">voltou ${pv[v].s?pct(pv[v].r/pv[v].s*100):0}%${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
   <div class="card"><h3>Clientes (entregas)</h3>${cs.length?cs.map(c=>`<div class="hb"><span>${esc(c)}</span><div class="t"><i style="width:${pc[c].e/mc*100}%;background:${COR.e}"></i></div><b>${num(pc[c].e)} kg</b></div>`).join(''):'<div class="vazio">Sem entregas no período</div>'}</div>
   <div class="card"><details><summary>📋 Ver dia a dia</summary><div class="chips" style="margin:6px 0 10px">${ord('data','Data')}${ord('prod','Maior produção')}${ord('vend','Mais vendeu')}${ord('ent','Maior entrega')}${ord('saldo','Maior saldo')}</div>
-  ${linhas.length?`<div style="overflow-x:auto"><table style="font-size:12px"><tr><th>Dia</th><th class="r">Produziu</th><th class="r">Saiu</th><th class="r">Voltou</th><th class="r">Entregas</th><th class="r">Saldo</th></tr>`+linhas.map(r=>`<tr><td>${curto(r.d)}</td><td class="r">${num(r.p)}</td><td class="r">${num(r.s)}</td><td class="r">${num(r.rt)}</td><td class="r">${num(r.e)}</td><td class="r"><b>${num(r.fim)}</b></td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="r"><b>${num(T0.p)}</b></td><td class="r"><b>${num(T0.s)}</b></td><td class="r"><b>${num(T0.rt)}</b></td><td class="r"><b>${num(T0.e)}</b></td><td></td></tr></table></div>`:'<div class="vazio">Nenhum movimento neste período</div>'}</details></div>`}
+  ${linhas.length?`<div style="overflow-x:auto"><table style="font-size:12px"><tr><th>Dia</th><th class="r">Produziu</th><th class="r">Saiu</th><th class="r">Voltou</th><th class="r">Brinde</th><th class="r">Entregas</th><th class="r">Saldo</th></tr>`+linhas.map(r=>`<tr><td>${curto(r.d)}</td><td class="r">${num(r.p)}</td><td class="r">${num(r.s)}</td><td class="r">${num(r.rt)}</td><td class="r">${num(r.b)}</td><td class="r">${num(r.e)}</td><td class="r"><b>${num(r.fim)}</b></td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="r"><b>${num(T0.p)}</b></td><td class="r"><b>${num(T0.s)}</b></td><td class="r"><b>${num(T0.rt)}</b></td><td class="r"><b>${num(T0.b)}</b></td><td class="r"><b>${num(T0.e)}</b></td><td></td></tr></table></div>`:'<div class="vazio">Nenhum movimento neste período</div>'}</details></div>`}
 
 function ult(){try{return localStorage.gomaUltBackup||''}catch(e){return ''}}
 function dias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
@@ -441,7 +457,7 @@ async function lerArquivo(inp){const f=inp.files[0];if(!f)return;let b;
   inp.value='';render()}
 
 window.onbeforeprint=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='enviar'){enviarPend();return}view=b.dataset.v;render()});
 migraLocal();render();carregar();
 </script>
 </body>
