@@ -65,6 +65,33 @@ th{font-size:12px;color:#5b7a75}
 select{width:100%;padding:11px;font-size:15px;border:2px solid #d5e3e0;border-radius:12px;background:#fff;margin-top:6px}
 .onlyprint{display:none}
 @media print{.onlyprint{display:block!important}header,nav,.noprint{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none}}
+
+/* ---- visual leve ---- */
+body{background:#f6f9f8}
+header{background:#fff;color:#0f766e;box-shadow:0 1px 8px #0f766e1a}
+header small{color:#5b7a75}
+.card{border-radius:18px;box-shadow:0 1px 2px #0f766e12,0 6px 18px #0f766e0d;padding:16px}
+h3{font-size:14px;color:#3d5a55;font-weight:700;margin:0 0 12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 2px #0f766e12,0 6px 18px #0f766e0d}
+.tile .ic{font-size:20px}.tile span{display:block;font-size:12px;color:#5b7a75;margin-top:4px}
+.tile b{display:block;font-size:26px;line-height:1.15;margin-top:2px}.tile small{display:block;font-size:12px;color:#7a9a95;min-height:15px}
+.up{color:#15803d!important}.dn{color:#b91c1c!important}
+.ex{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef3f2}
+.ex .sg{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.ex .tx{flex:1;font-size:15px}.ex .vl{text-align:right;font-weight:700}
+.ex .vl small{display:block;font-weight:400;color:#7a9a95;font-size:11px}
+.fim{background:#0f766e;color:#fff;border-radius:14px;padding:14px 16px;margin-top:12px;display:flex;justify-content:space-between;align-items:center}
+.fim b{font-size:26px}.fim small{display:block;color:#d2f0ec;font-size:12px}
+.ins{padding:10px 0;border-bottom:1px solid #eef3f2;font-size:14px;line-height:1.4}
+.ins:last-child,.li:last-child,.ex:last-child{border-bottom:0}
+.li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eef3f2;font-size:14px}
+.li small{color:#5b7a75;display:block}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#5b7a75;margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+details summary{cursor:pointer;font-weight:600;color:#0f766e;padding:8px 0}
+.chip{padding:8px 13px;font-size:14px;border-width:1px}
+.btn{border-width:1px}
 </style>
 </head>
 <body>
@@ -80,7 +107,7 @@ select{width:100%;padding:11px;font-size:15px;border:2px solid #d5e3e0;border-ra
 <div id="toast"></div>
 
 <script>
-const T={PRODUCAO:{n:'Produção',i:'🏭',s:1},SAIDA:{n:'Saída p/ vendedor',i:'🚚',s:-1},RETORNO:{n:'Retorno do vendedor',i:'↩️',s:1},ENTREGA:{n:'Saída p/ entrega',i:'📦',s:-1},SALDO:{n:'Saldo inicial / sobra',i:'⚖️',s:1},PERDA:{n:'Perda / quebra',i:'🗑️',s:-1}};
+const T={PRODUCAO:{n:'Produção',i:'🏭',s:1},SAIDA:{n:'Saída p/ vendedor',i:'🚚',s:-1},RETORNO:{n:'Retorno do vendedor',i:'↩️',s:1},ENTREGA:{n:'Saída p/ entrega',i:'📦',s:-1},SALDO:{n:'Saldo inicial / sobra',i:'⚖️',s:1},BRINDE:{n:'Brinde',i:'🎁',s:-1}};
 const PESSOA=['SAIDA','RETORNO','ENTREGA'];
 const FARDO=10;
 let D=[],CAD={vendedor:[],cliente:[]},pessoa='',editId=null,pickQ='',PL=[],view='lancar',tipo='PRODUCAO',un='kg',val='',obs='',dataLanc=hoje(),dia=hoje(),per=14;
@@ -106,43 +133,58 @@ function h(s){let x=5381;for(const c of String(s))x=((x<<5)+x+c.charCodeAt(0))|0
 const PWH=-2029777028;
 function msgErro(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,'');return /senha|tentativas/i.test(m)?m:'Erro. Atualizou o Code.gs?'};
 const URL_PADRAO='https://script.google.com/macros/s/AKfycbwTP54IIFNFgcX9IJYJI5iLViv8WS0ovmav1Q7isLm9nLTLeqpGiCHKpJzA4QQOlJgN1w/exec';
-let OFF=false;
+let SEMCON=false;
 function getUrl(){try{const v=localStorage.gomaUrl;return v==='off'?'':(v||URL_PADRAO)}catch(e){return URL_PADRAO}}
-function modo(){return GS?'gs':!getUrl()?'local':OFF?'offline':'url'}
+function modo(){return GS?'gs':!getUrl()?'local':'url'}
 function remoto(real,a){return fetch(getUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:real,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.erro||'erro');return j.data})}
-function subtitulo(){const m=modo();document.getElementById('sub').textContent=m==='gs'||m==='url'?'Conectado ao Google Sheets':m==='offline'?'⚠️ Sem conexão com a planilha: guardando neste aparelho':'Modo teste: dados só neste aparelho. Conecte em Ajustes.'}
+function subtitulo(){const m=modo();document.getElementById('sub').textContent=(m==='gs'||m==='url')?(SEMCON?'⚠️ Sem conexão com a planilha: usando os dados guardados no aparelho':'Conectado ao Google Sheets'):'Modo teste: dados só neste aparelho. Conecte em Ajustes.'}
 // ---- fila de envio (guardar no aparelho e enviar no fim do dia) ----
 let BASE=[],BASE_OK=false,PEND=[],DEL=[];
 try{PEND=JSON.parse(localStorage.gomaPend||'[]');DEL=JSON.parse(localStorage.gomaDel||'[]')}catch(e){}
-function persiste(){try{localStorage.gomaPend=JSON.stringify(PEND);localStorage.gomaDel=JSON.stringify(DEL)}catch(e){}}
+function cacheSet(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}}
+function cacheGet(k,d){try{return JSON.parse(localStorage[k]||'null')||d}catch(e){return d}}
+const norm=l=>l.map(m=>m.tipo==='PERDA'?{...m,tipo:'BRINDE'}:m);
+let PCAD=cacheGet('gomaPendCad',{vendedor:[],cliente:[]});
+function persiste(){cacheSet('gomaPend',PEND);cacheSet('gomaDel',DEL);cacheSet('gomaPendCad',PCAD)}
+function cadMerge(c){const o={vendedor:[...c.vendedor],cliente:[...c.cliente]};['vendedor','cliente'].forEach(k=>PCAD[k].forEach(n=>{if(!o[k].some(x=>x.toLowerCase()===n.toLowerCase()))o[k].push(n)}));return o}
+function migraLocal(){if(GS||!getUrl())return;try{const old=JSON.parse(localStorage.goma||'[]');
+  if(old.length){old.forEach(m=>PEND.push({...m,id:'p'+Math.random().toString(36).slice(2,10)}));localStorage.removeItem('goma')}
+  const oc=JSON.parse(localStorage.gomaCad||'null');if(oc){['vendedor','cliente'].forEach(k=>(oc[k]||[]).forEach(n=>{if(!PCAD[k].includes(n))PCAD[k].push(n)}));localStorage.removeItem('gomaCad')}
+  persiste()}catch(e){}}
 function refazD(){D=BASE.filter(m=>!DEL.includes(m.id)).concat(PEND)}
 function manual(){try{return (localStorage.gomaEnvio||'manual')==='manual'}catch(e){return true}}
 function srv(real,a){return GS?new Promise((ok,er)=>google.script.run.withSuccessHandler(ok).withFailureHandler(er)[real](...a)):remoto(real,a)}
 async function apiSrv(fn,real,a){
-  if(fn==='listar'){if(manual()&&BASE_OK){refazD();return D}BASE=await srv(real,a);BASE_OK=true;refazD();return D}
-  if(fn==='salvar'){if(manual()){PEND.push({...a[0],id:'p'+Math.random().toString(36).slice(2,10)});persiste();refazD();return true}
-    const r=await srv(real,a);BASE_OK=false;return r}
+  const CB0={vendedor:[],cliente:[]};
+  if(fn==='listar'){if(manual()&&BASE_OK){refazD();return D}
+    try{BASE=norm(await srv(real,a));SEMCON=false;cacheSet('gomaBase',BASE)}catch(e){BASE=norm(cacheGet('gomaBase',[]));SEMCON=true}
+    BASE_OK=true;refazD();return D}
+  if(fn==='cadastros'){let c;try{c=await srv(real,a);cacheSet('gomaCadBase',c)}catch(e){c=cacheGet('gomaCadBase',CB0)}return cadMerge(c)}
+  if(fn==='salvar'){if(!manual()){try{const r=await srv(real,a);BASE_OK=false;return r}catch(e){}}
+    PEND.push({...a[0],id:'p'+Math.random().toString(36).slice(2,10)});persiste();refazD();return true}
   if(fn==='excluir'){const id=a[0],i=PEND.findIndex(x=>x.id===id);
     if(i>=0){PEND.splice(i,1);persiste();refazD();return true}
-    if(manual()){DEL.push(id);persiste();refazD();return true}
-    const r=await srv(real,a);BASE_OK=false;return r}
+    if(!manual()){try{const r=await srv(real,a);BASE_OK=false;return r}catch(e){}}
+    DEL.push(id);persiste();refazD();return true}
   if(fn==='backup'&&BASE_OK){refazD();return{sistema:'producao-goma',versao:1,data:new Date().toISOString(),movimentos:D,cadastros:CAD}}
-  if((fn==='addCad'||fn==='delCad')&&manual()){const c={vendedor:[...CAD.vendedor],cliente:[...CAD.cliente]};
-    if(fn==='addCad'&&a[1]&&!c[a[0]].some(x=>x.toLowerCase()===a[1].toLowerCase()))c[a[0]].push(a[1]);
-    if(fn==='delCad')c[a[0]]=c[a[0]].filter(x=>x!==a[1]);
-    srv(real,a).catch(()=>toast('O cadastro não foi para a planilha. Tente de novo mais tarde.',4000));return c}
+  if(fn==='addCad'){const k=a[0],nome=a[1],cb=cacheGet('gomaCadBase',CB0);
+    if(nome&&!PCAD[k].some(x=>x.toLowerCase()===nome.toLowerCase())&&!(cb[k]||[]).some(x=>x.toLowerCase()===nome.toLowerCase())){PCAD[k].push(nome);persiste()}
+    srv(real,a).then(()=>{PCAD[k]=PCAD[k].filter(x=>x!==nome);persiste();const c2=cacheGet('gomaCadBase',CB0);if(!c2[k].includes(nome)){c2[k].push(nome);cacheSet('gomaCadBase',c2)}}).catch(()=>{});
+    return cadMerge(cb)}
+  if(fn==='delCad'){const k=a[0],nome=a[1],cb=cacheGet('gomaCadBase',CB0);PCAD[k]=PCAD[k].filter(x=>x!==nome);cb[k]=(cb[k]||[]).filter(x=>x!==nome);cacheSet('gomaCadBase',cb);persiste();
+    srv(real,a).catch(()=>toast('Não consegui tirar da planilha agora. Tente de novo com conexão.',4000));return cadMerge(cb)}
   const r=await srv(real,a);
-  if(fn==='restaurar'||fn==='zerar'){PEND=[];DEL=[];persiste();BASE_OK=false}
+  if(fn==='restaurar'||fn==='zerar'){PEND=[];DEL=[];PCAD={vendedor:[],cliente:[]};persiste();BASE_OK=false}
   return r}
-function pendBar(){const n=PEND.length+DEL.length;if(!n||OFF||(!GS&&!getUrl()))return'';
+function pendBar(){const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;if(!n||(!GS&&!getUrl()))return'';
   return`<div class="card noprint" style="background:#fef3c7"><div class="row"><div style="flex:1"><b>⏳ ${PEND.length} lançamento(s) aguardando envio</b>${DEL.length?'<br><small>'+DEL.length+' exclusão(ões) pendente(s)</small>':''}<br><small>Estão só neste aparelho até você enviar.</small></div><button class="save" style="width:auto;padding:12px 16px;font-size:15px" onclick="enviarPend()">📤 Enviar</button></div></div>`}
-async function enviarPend(){if(!PEND.length&&!DEL.length){toast('Nada para enviar');return}
+async function enviarPend(){if(!PEND.length&&!DEL.length&&!PCAD.vendedor.length&&!PCAD.cliente.length){toast('Nada para enviar');return}
   toast('Enviando para a planilha...',9000);
-  try{const r=await srv('sincronizar',[PEND,DEL]);PEND=[];DEL=[];persiste();BASE_OK=false;D=await api('listar');CAD=await api('cadastros');toast('✅ Enviado: '+r.movimentos+' lançamentos'+(r.apagados?' e '+r.apagados+' exclusões':''),4000)}
-  catch(e){toast('Não foi possível enviar agora. Seus lançamentos continuam guardados no aparelho.',5000)}render()}
+  try{const r=await srv('sincronizar',[PEND,DEL,PCAD]);PEND=[];DEL=[];PCAD={vendedor:[],cliente:[]};persiste();BASE_OK=false;D=await api('listar');CAD=await api('cadastros');subtitulo();toast('✅ Enviado: '+r.movimentos+' lançamentos'+(r.apagados?' e '+r.apagados+' exclusões':''),4000)}
+  catch(e){toast('Não consegui enviar agora (sem conexão ou o Code.gs novo ainda não foi implantado). Seus lançamentos continuam guardados no aparelho.',7000)}render()}
 function setEnvio(v){try{localStorage.gomaEnvio=v}catch(e){}render()}
 function api(fn,...a){const real=MAPA[fn]||fn;
-  if((GS||getUrl())&&!OFF)return apiSrv(fn,real,a);
+  if(GS||getUrl())return apiSrv(fn,real,a);
   return new Promise((ok,er)=>{
   if(fn==='verificar')return h(a[0])===PWH?ok(true):er(new Error('Senha incorreta'));
   if((fn==='zerar'||fn==='restaurar')&&h(a[1])!==PWH)return er(new Error('Senha incorreta'));
@@ -154,20 +196,20 @@ function api(fn,...a){const real=MAPA[fn]||fn;
   const db=JSON.parse(localStorage.goma||'[]');
   if(fn==='backup')return ok({sistema:'producao-goma',versao:1,data:new Date().toISOString(),movimentos:db,cadastros:JSON.parse(localStorage.gomaCad||'{"vendedor":[],"cliente":[]}')});
   if(fn==='restaurar'){localStorage.goma=JSON.stringify(a[0].movimentos);localStorage.gomaCad=JSON.stringify(a[0].cadastros||{vendedor:[],cliente:[]});return ok({movimentos:a[0].movimentos.length,cadastros:0})}
-  if(fn==='listar')return ok(db);
+  if(fn==='listar')return ok(norm(db));
   if(fn==='salvar'){db.push({...a[0],id:Math.random().toString(36).slice(2,10)})}
   if(fn==='excluir'){localStorage.goma=JSON.stringify(db.filter(m=>m.id!==a[0]));return ok(true)}
   localStorage.goma=JSON.stringify(db);ok(true)})}
-async function carregar(){try{D=await api('listar');CAD=await api('cadastros')}catch(e){
-  if(!GS&&getUrl()){OFF=true;try{D=await api('listar');CAD=await api('cadastros')}catch(x){}toast('Sem conexão com a planilha. Os lançamentos serão guardados neste aparelho.',4500)}else toast('Erro ao carregar')}
+async function carregar(){try{D=await api('listar');CAD=await api('cadastros')}catch(e){toast('Erro ao carregar')}
+  if(SEMCON)toast('Sem conexão com a planilha. Os lançamentos ficam guardados no aparelho e você envia depois.',4500);
   subtitulo();render()}
 
 // ---------- cálculos ----------
 function resumo(d){
   const ant=D.filter(m=>m.data<d).reduce((a,m)=>a+T[m.tipo].s*m.kg,0);
-  const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,PERDA:0};
+  const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,BRINDE:0};
   D.filter(m=>m.data===d).forEach(m=>x[m.tipo]+=m.kg);
-  return{ant,...x,vend:x.SAIDA-x.RETORNO,fim:ant+x.PRODUCAO+x.SALDO-x.SAIDA+x.RETORNO-x.ENTREGA-x.PERDA}}
+  return{ant,...x,vend:x.SAIDA-x.RETORNO,fim:ant+x.PRODUCAO+x.SALDO-x.SAIDA+x.RETORNO-x.ENTREGA-x.BRINDE}}
 function porPessoa(lista,tipos){const o={};lista.filter(m=>tipos.includes(m.tipo)&&m.pessoa).forEach(m=>{
   o[m.pessoa]=o[m.pessoa]||{s:0,r:0,e:0};if(m.tipo==='SAIDA')o[m.pessoa].s+=m.kg;else if(m.tipo==='RETORNO')o[m.pessoa].r+=m.kg;else o[m.pessoa].e+=m.kg});return o}
 function kpi(l,kg,cl=''){return`<div class="kpi ${cl}"><span>${l}</span><b>${num(kg)} kg</b><small>${kg>=FARDO?fmt(kg).split('(')[1].replace(')',''):''}</small></div>`}
@@ -190,8 +232,6 @@ function telaLancar(){
   `<div class="lbl">Quantidade</div>
   <div class="grid" style="margin-bottom:8px"><button class="btn ${un==='kg'?'on':''}" onclick="un='kg';render()">Quilos</button><button class="btn ${un==='fardo'?'on':''}" onclick="un='fardo';render()">Fardos (×10 kg)</button></div>
   <input type="number" inputmode="decimal" class="big" id="qtd" value="${val}" oninput="val=this.value;prev()" placeholder="0">
-  <div class="chips" style="margin-top:8px;justify-content:center">`+
-  (un==='kg'?[5,10,20,50]:[1,2,5,10]).map(n=>`<button class="chip" onclick="soma(${n})">+${n}</button>`).join('')+`<button class="chip" onclick="val='';render()">limpar</button></div>
   <div class="prev" id="prev"></div>
   <div class="lbl">Data do lançamento</div>
   <div class="row"><input type="date" value="${dataLanc}" onchange="dataLanc=this.value;render()">
@@ -217,7 +257,6 @@ async function novoCad(){const nome=pickQ.trim();if(!nome)return;
   try{CAD=await api('addCad',chave(),nome);pessoa=nome;fechaPick();toast('Cadastrado: '+nome);render()}catch(e){toast('Erro ao cadastrar')}}
 async function removeCad(i){const n=PL[i];if(!confirm('Tirar "'+n+'" da lista? (os lançamentos antigos continuam)'))return;
   CAD=await api('delCad',chave(),n);if(pessoa===n)pessoa='';listaPick();render()}
-function soma(n){val=String(r2((parseFloat(val)||0)+n));render()}
 function prev(){const kg=kgDigitado(),e=document.getElementById('prev'),b=document.getElementById('sv');if(!e)return;
   e.textContent=kg>0?'= '+fmt(kg):'';
   b.disabled=kg<=0||(PESSOA.includes(tipo)&&!pessoa)}
@@ -242,16 +281,26 @@ async function zerar(){const n=D.length,senha=document.getElementById('zsenha').
   try{await api('zerar',document.getElementById('zcad').checked,senha);D=await api('listar');CAD=await api('cadastros');toast('✅ Sistema zerado',3000)}catch(e){toast(msgErro(e),4500)}render()}
 async function apagar(id){if(!confirm('Apagar este lançamento?'))return;await api('excluir',id);D=await api('listar');render()}
 
+const COR={p:'#0f766e',v:'#f59e0b',e:'#6366f1',s:'#14302c',x:'#ec4899'};
+function fard(n){n=Math.abs(r2(n));const f=Math.floor(n/FARDO),r=r2(n-f*FARDO);return f>0?f+(f===1?' fardo':' fardos')+(r>0?' + '+num(r)+' kg':''):''}
 function telaDia(){
   const r=resumo(dia),L=D.filter(m=>m.data===dia).sort((a,b)=>a.hora<b.hora?-1:1);
+  const ln=(sg,tx,kg,c)=>`<div class="ex"><span class="sg" style="background:${c}22;color:${c}">${sg}</span><span class="tx">${tx}</span><span class="vl">${kg?num(kg)+' kg':'<span style="color:#a8bdb9;font-weight:400">-</span>'}<small>${fard(kg)}</small></span></div>`;
+  const pv=porPessoa(L,['SAIDA','RETORNO']),pc=porPessoa(L,['ENTREGA']);
   return`<div class="card"><div class="row noprint"><button class="chip" onclick="mudaDia(-1)">◀</button><input type="date" value="${dia}" onchange="dia=this.value;render()"><button class="chip" onclick="mudaDia(1)">▶</button></div>
-  <h3 style="margin-top:12px">Relatório de ${br(dia)}</h3>
-  <div class="kpis">${kpi('Saldo do dia anterior',r.ant)}${kpi('Produção do dia',r.PRODUCAO)}${r.SALDO?kpi('Saldo inicial / sobra lançado',r.SALDO):''}${kpi('Total disponível (saldo + produção)',r.ant+r.PRODUCAO+r.SALDO,'dest')}${kpi('Saiu com vendedores',r.SAIDA)}${kpi('Retornou',r.RETORNO)}${kpi('Saída p/ entrega',r.ENTREGA)}${r.PERDA?kpi('Perda / quebra',r.PERDA):''}${kpi('Vendido pelos vendedores',r.vend)}${kpi('SALDO FINAL DO DIA',r.fim,'dest')}</div><div class="lbl">O saldo final de hoje é o saldo do dia anterior de amanhã.</div></div>`+
-  (()=>{const pv=porPessoa(L,['SAIDA','RETORNO']),pc=porPessoa(L,['ENTREGA']);let h='';
-    if(Object.keys(pv).length)h+=`<div class="card"><h3>Vendedores do dia (kg)</h3><table><tr><th>Nome</th><th class="r">Saiu</th><th class="r">Voltou</th><th class="r">Vendeu</th></tr>`+Object.keys(pv).map(v=>`<tr><td>${esc(v)}</td><td class="r">${num(pv[v].s)}</td><td class="r">${num(pv[v].r)}</td><td class="r"><b>${num(pv[v].s-pv[v].r)}</b></td></tr>`).join('')+`</table></div>`;
-    if(Object.keys(pc).length)h+=`<div class="card"><h3>Entregas do dia (kg)</h3><table>`+Object.keys(pc).map(c=>`<tr><td>${esc(c)}</td><td class="r"><b>${num(pc[c].e)}</b></td></tr>`).join('')+`</table></div>`;
-    return h})()+
-  `<div class="card"><h3>Movimentos do dia</h3>`+(L.length?L.map(m=>`<div class="mov"><span style="font-size:22px">${T[m.tipo].i}</span><div><b>${T[m.tipo].n}</b>${m.pessoa?' · '+esc(m.pessoa):''}<small>${m.hora}${m.obs?' · '+m.obs:''}</small></div><b>${num(m.kg)} kg</b><button class="x noprint" style="background:#e0f2fe;color:#0369a1" onclick="editar('${m.id}')">✏️</button><button class="x noprint" onclick="apagar('${m.id}')">✕</button></div>`).join(''):'<div class="vazio">Nenhum lançamento neste dia</div>')+`</div>
+  <h3 style="margin-top:14px">Resumo de ${br(dia)}</h3>
+  ${ln('',`Saldo do dia anterior`,r.ant,'#7a9a95')}
+  ${ln('+','Produzido no dia',r.PRODUCAO,COR.p)}
+  ${r.SALDO?ln('+','Saldo inicial / sobra',r.SALDO,COR.p):''}
+  ${ln('-','Saiu com vendedores',r.SAIDA,COR.v)}
+  ${ln('+','Voltou dos vendedores',r.RETORNO,COR.p)}
+  ${ln('-','Saída para entrega',r.ENTREGA,COR.e)}
+  ${r.BRINDE?ln('-','Brindes dados',r.BRINDE,COR.x):''}
+  <div class="fim"><div>Saldo no fim do dia<small>amanhã começa com este saldo</small></div><div style="text-align:right"><b>${num(r.fim)} kg</b><small>${fard(r.fim)}</small></div></div>
+  ${r.SAIDA?`<div class="lbl">Os vendedores levaram ${num(r.SAIDA)} kg e venderam <b>${num(r.vend)} kg</b>.</div>`:''}</div>`+
+  (Object.keys(pv).length?`<div class="card"><h3>Vendedores</h3>`+Object.keys(pv).map(v=>`<div class="li"><div><b>${esc(v)}</b><small>levou ${num(pv[v].s)} kg · voltou ${num(pv[v].r)} kg</small></div><b>vendeu ${num(pv[v].s-pv[v].r)} kg</b></div>`).join('')+`</div>`:'')+
+  (Object.keys(pc).length?`<div class="card"><h3>Entregas a clientes</h3>`+Object.keys(pc).map(c=>`<div class="li"><b>${esc(c)}</b><b>${num(pc[c].e)} kg</b></div>`).join('')+`</div>`:'')+
+  `<div class="card"><h3>Movimentos do dia</h3>`+(L.length?L.map(m=>`<div class="mov"><span style="font-size:22px">${T[m.tipo].i}</span><div><b>${T[m.tipo].n}</b>${m.pessoa?' · '+esc(m.pessoa):''}<small>${m.hora}${m.obs?' · '+esc(m.obs):''}</small></div><b>${num(m.kg)} kg</b><button class="x noprint" style="background:#e0f2fe;color:#0369a1" onclick="editar('${m.id}')">✏️</button><button class="x noprint" onclick="apagar('${m.id}')">✕</button></div>`).join(''):'<div class="vazio">Nenhum lançamento neste dia</div>')+`</div>
   <button class="save noprint" style="background:#0f766e" onclick="window.print()">🖨️ Imprimir / salvar PDF</button>`}
 function mudaDia(n){const d=new Date(dia+'T12:00:00');d.setDate(d.getDate()+n);dia=d.toLocaleDateString('sv');render()}
 
@@ -262,79 +311,101 @@ function preset(p){REL.pre=p;const h=hoje();
   if(p==='1'){REL.de=h;REL.ate=h}else if(p==='7'){REL.de=hoje(-6);REL.ate=h}else if(p==='30'){REL.de=hoje(-29);REL.ate=h}
   else if(p==='mes'){REL.de=mesIni();REL.ate=h}else if(p==='mant'){REL.de=mesIni(-1);REL.ate=mesFim(-1)}render()}
 function nomes(k){const t=k==='cliente'?['ENTREGA']:['SAIDA','RETORNO'];return[...new Set([...CAD[k],...D.filter(m=>t.includes(m.tipo)&&m.pessoa).map(m=>m.pessoa)])].sort((a,b)=>a.localeCompare(b,'pt-BR'))}
-function barras(R,k,cl){const mx=Math.max(1,...R.map(r=>r[k])),lab=R.length<=14;
-  return`<div class="bars">`+R.map(r=>`<div class="bar ${cl}">${lab?`<u>${r[k]?num(r[k]):''}</u>`:''}<i style="height:${Math.max(0,r[k])/mx*80}%"></i><em>${lab?curto(r.d):''}</em></div>`).join('')+`</div>`}
-function telaDash(){
-  let de=REL.de,ate=REL.ate;if(de>ate){const t=de;de=ate;ate=t}
-  const dias=[];for(let d=de,i=0;d<=ate&&i<400;i++){dias.push(d);const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+1);d=x.toLocaleDateString('sv')}
+function pct(n){return Math.round(n).toLocaleString('pt-BR')}
+function d1(n){return (Math.round(n*10)/10).toLocaleString('pt-BR')}
+const DSEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+function addDias(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv')}
+function periodo(de,ate){
+  const dias=[];for(let d=de,i=0;d<=ate&&i<400;i++){dias.push(d);d=addDias(d,1)}
   const soma=(L,t,p)=>L.filter(m=>m.tipo===t&&(!p||m.pessoa===p)).reduce((a,m)=>a+m.kg,0);
   const R=dias.map(d=>{const r=resumo(d),L=D.filter(m=>m.data===d);
     const s=REL.vend?soma(L,'SAIDA',REL.vend):r.SAIDA,rt=REL.vend?soma(L,'RETORNO',REL.vend):r.RETORNO,e=REL.cli?soma(L,'ENTREGA',REL.cli):r.ENTREGA;
-    return{d,ant:r.ant,p:r.PRODUCAO,aj:r.SALDO-r.PERDA,s,rt,v:s-rt,e,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.PERDA}});
-  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,v:a.v+r.v,e:a.e+r.e,aj:a.aj+r.aj}),{p:0,s:0,rt:0,v:0,e:0,aj:0});
-  const ativos=R.filter(r=>r.mov>0),dp=R.filter(r=>r.p>0).length||1;
-  const best=k=>R.reduce((b,r)=>r[k]>(b?b[k]:0)?r:b,null);
-  const dest=[['🏭 Dia de maior produção','p'],['💰 Dia que mais vendeu','v'],['📦 Dia de maior entrega','e'],['📈 Maior saldo final','fim']].map(([l,k])=>{const b=best(k);return b?`<div class="kpi"><span>${l}</span><b>${num(b[k])} kg</b><small>${br(b.d)}</small></div>`:''}).join('');
+    return{d,ant:r.ant,p:r.PRODUCAO,aj:r.SALDO-r.BRINDE,perda:r.BRINDE,s,rt,v:s-rt,e,sv:s-rt+e+r.BRINDE,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.BRINDE}});
+  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,v:a.v+r.v,e:a.e+r.e,aj:a.aj+r.aj,perda:a.perda+r.perda}),{p:0,s:0,rt:0,v:0,e:0,aj:0,perda:0});
+  return{dias,R,T0}}
+function delta(a,b){if(!b)return a>0?'<small class="up">novo no período</small>':'<small>&nbsp;</small>';const p=(a-b)/b*100;
+  if(Math.abs(p)<0.5)return'<small>igual ao período anterior</small>';
+  return`<small class="${p>0?'up':'dn'}">${p>0?'▲':'▼'} ${pct(Math.abs(p))}% vs. período anterior</small>`}
+function tile(ic,l,kg,dl){return`<div class="tile"><div class="ic">${ic}</div><span>${l}</span><b>${num(kg)} kg</b><small>${fard(kg)}</small>${dl||''}</div>`}
+function svgPrincipal(B){const W=640,H=230,pl=40,pr=8,pt=12,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+  const mx=Math.max(10,...B.map(x=>Math.max(x.p,x.sv,x.fim)))*1.08,y=v=>pt+ih-Math.max(0,v)/mx*ih,bw=iw/B.length,g=bw*.16,w=(bw-2*g)/2,k=Math.ceil(B.length/9),base=pt+ih;
+  let o=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">`;
+  for(let i=0;i<=4;i++){const v=mx*i/4,yy=y(v);o+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#e5eeec"/><text x="${pl-5}" y="${yy+3}" text-anchor="end" font-size="10" fill="#7a9a95">${num(Math.round(v))}</text>`}
+  B.forEach((x,i)=>{const x0=pl+i*bw+g;
+    o+=`<rect x="${x0}" y="${y(x.p)}" width="${w}" height="${Math.max(0,base-y(x.p))}" rx="3" fill="${COR.p}"/><rect x="${x0+w}" y="${y(x.sv)}" width="${w}" height="${Math.max(0,base-y(x.sv))}" rx="3" fill="${COR.v}"/>`;
+    if(i%k===0)o+=`<text x="${pl+i*bw+bw/2}" y="${H-8}" text-anchor="middle" font-size="10" fill="#7a9a95">${x.lab}</text>`});
+  o+=`<polyline points="${B.map((x,i)=>`${pl+i*bw+bw/2},${y(x.fim)}`).join(' ')}" fill="none" stroke="${COR.s}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  if(B.length<=16)B.forEach((x,i)=>{o+=`<circle cx="${pl+i*bw+bw/2}" cy="${y(x.fim)}" r="3" fill="${COR.s}"/>`});
+  return o+'</svg>'}
+function svgDonut(parts){const tot=parts.reduce((a,p)=>a+p.v,0);if(!tot)return'';const C=2*Math.PI*48;let off=0;
+  const segs=parts.map(p=>{const len=p.v/tot*C,t=`<circle cx="60" cy="60" r="48" fill="none" stroke="${p.c}" stroke-width="18" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;off+=len;return t}).join('');
+  return`<div class="row" style="align-items:center"><svg viewBox="0 0 120 120" style="width:130px;flex:none">${segs}<text x="60" y="57" text-anchor="middle" font-size="9" fill="#5b7a75">total (kg)</text><text x="60" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#14302c">${num(tot)}</text></svg><div style="flex:1">${parts.map(p=>`<div class="li" style="border:0;padding:5px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${p.c};margin-right:6px"></i>${p.l}</span><b>${pct(p.v/tot*100)}%</b></div>`).join('')}</div></div>`}
+function telaDash(){
+  let de=REL.de,ate=REL.ate;if(de>ate){const t=de;de=ate;ate=t}
+  const {dias,R,T0}=periodo(de,ate),n=dias.length,P=periodo(addDias(de,-n),addDias(de,-1)).T0;
+  const saldoFim=R.length?R[R.length-1].fim:0;
+  const best=k=>R.reduce((b,r)=>r[k]>(b?b[k]:0)?r:b,null),bp=best('p'),bv=best('sv');
+  const media=(T0.v+T0.e)/(n||1),cobre=media>0?saldoFim/media:null;
+  const wd=DSEM.map(()=>({t:0,n:0}));R.forEach(r=>{const w=new Date(r.d+'T12:00:00').getDay();wd[w].t+=r.sv;wd[w].n++});
+  const wm=wd.map(x=>x.n?x.t/x.n:0),wmax=Math.max(0,...wm),wbest=wm.indexOf(wmax);
+  const ins=[];
+  if(bp)ins.push(`🏭 Maior produção: <b>${num(bp.p)} kg</b> em ${br(bp.d)}.`);
+  if(bv)ins.push(`💰 Dia que mais saiu goma: <b>${num(bv.sv)} kg</b> em ${br(bv.d)}.`);
+  if(T0.s)ins.push(`↩️ Os vendedores devolveram <b>${pct(T0.rt/T0.s*100)}%</b> do que levaram.`);
+  if(cobre!==null)ins.push(`📦 O saldo atual dura cerca de <b>${d1(cobre)} dias</b>, no ritmo de saída deste período.`);
+  if(wmax>0&&n>=7)ins.push(`📅 ${DSEM[wbest]} é o dia da semana que mais sai goma (média de ${num(wmax)} kg).`);
+  if(T0.perda>0)ins.push(`🎁 Brindes no período: <b>${num(T0.perda)} kg</b>${T0.p?' ('+pct(T0.perda/T0.p*100)+'% do que foi produzido)':''}.`);
+  const bk=n<=31?1:7,B=[];for(let i=0;i<R.length;i+=bk){const g=R.slice(i,i+bk),sm=k=>g.reduce((a,r)=>a+r[k],0);B.push({lab:curto(g[0].d),p:sm('p'),sv:sm('sv'),fim:g[g.length-1].fim})}
+  const parts=[{l:'Vendido pelos vendedores',v:T0.v,c:COR.v},{l:'Entregas a clientes',v:T0.e,c:COR.e},{l:'Brindes',v:T0.perda,c:COR.x}].filter(p=>p.v>0);
   const key={data:'d',prod:'p',vend:'v',ent:'e',saldo:'fim'}[REL.ord];
-  const linhas=ativos.slice().sort((a,b)=>REL.ord==='data'?(a.d<b.d?-1:1):b[key]-a[key]);
-  const mostraAj=R.some(r=>r.aj!==0);
+  const linhas=R.filter(r=>r.mov>0).sort((a,b)=>REL.ord==='data'?(a.d<b.d?-1:1):b[key]-a[key]);
   const Lp=D.filter(m=>m.data>=de&&m.data<=ate),pv=porPessoa(Lp,['SAIDA','RETORNO']),pc=porPessoa(Lp,['ENTREGA']);
   const vs=Object.keys(pv).sort((a,b)=>(pv[b].s-pv[b].r)-(pv[a].s-pv[a].r)),cs=Object.keys(pc).sort((a,b)=>pc[b].e-pc[a].e);
   const mv=Math.max(1,...vs.map(v=>pv[v].s-pv[v].r)),mc=Math.max(1,...cs.map(c=>pc[c].e));
   const chip=(p,t)=>`<button class="chip ${REL.pre===p?'on':''}" onclick="preset('${p}')">${t}</button>`;
   const ord=(o,t)=>`<button class="chip ${REL.ord===o?'on':''}" onclick="REL.ord='${o}';render()">${t}</button>`;
-  const sel=(k,rot,v,campo)=>`<select onchange="REL.${campo}=this.value;render()"><option value="">${rot}</option>${nomes(k).map(n=>`<option value="${esc(n)}" ${v===n?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
-  return`<div class="card noprint"><h3>🔎 Filtros</h3>
-  <div class="chips">${chip('1','Hoje')}${chip('7','7 dias')}${chip('30','30 dias')}${chip('mes','Este mês')}${chip('mant','Mês passado')}</div>
-  <div class="row" style="margin-top:10px"><input type="date" value="${REL.de}" onchange="REL.de=this.value;REL.pre='';render()"><span>até</span><input type="date" value="${REL.ate}" onchange="REL.ate=this.value;REL.pre='';render()"></div>
-  <div class="lbl">Ordenar os dias por</div><div class="chips">${ord('data','Data')}${ord('prod','Maior produção')}${ord('vend','Mais vendeu')}${ord('ent','Maior entrega')}${ord('saldo','Maior saldo')}</div>
-  ${sel('vendedor','Todos os vendedores',REL.vend,'vend')}${sel('cliente','Todos os clientes',REL.cli,'cli')}
-  <button class="save" style="background:#0f766e;margin-top:12px" onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>
-  <div class="onlyprint"><h2 style="margin:0">Relatório de Produção Divina Goma</h2><div>Período: ${br(de)} a ${br(ate)}${REL.vend?' · Vendedor: '+esc(REL.vend):''}${REL.cli?' · Cliente: '+esc(REL.cli):''}</div></div>
-  <div class="card"><h3>Resumo de ${br(de)} a ${br(ate)}</h3><div class="kpis">${kpi('Saldo no início do período',R.length?R[0].ant:0)}${kpi('Produzido',T0.p)}${kpi('Média por dia de produção',T0.p/dp)}${kpi('Saiu com vendedores',T0.s)}${kpi('Retornou',T0.rt)}${kpi('Vendido pelos vendedores',T0.v)}${kpi('Saída p/ entrega',T0.e)}${kpi('SALDO NO FIM DO PERÍODO',R.length?R[R.length-1].fim:0,'dest')}</div>
-  <div class="lbl">Taxa de retorno: <b>${T0.s?num(T0.rt/T0.s*100):0}%</b> do que saiu com vendedores voltou${REL.vend||REL.cli?' <br>Filtro ativo: vale para saída, retorno, vendido e entrega. Produção e saldo são da fábrica toda.':''}</div></div>
-  ${dest?`<div class="card"><h3>Destaques do período</h3><div class="kpis">${dest}</div></div>`:''}
-  <div class="card"><h3>Dias do período (kg)</h3>${linhas.length?`<div style="overflow-x:auto"><table style="font-size:12px"><tr><th>Dia</th><th class="r">Saldo ant.</th><th class="r">Prod.</th>${mostraAj?'<th class="r">Ajuste</th>':''}<th class="r">Saída</th><th class="r">Retor.</th><th class="r">Vendido</th><th class="r">Entrega</th><th class="r">Saldo</th></tr>`+linhas.map(r=>`<tr><td>${curto(r.d)}</td><td class="r">${num(r.ant)}</td><td class="r">${num(r.p)}</td>${mostraAj?`<td class="r">${num(r.aj)}</td>`:''}<td class="r">${num(r.s)}</td><td class="r">${num(r.rt)}</td><td class="r"><b>${num(r.v)}</b></td><td class="r">${num(r.e)}</td><td class="r"><b>${num(r.fim)}</b></td></tr>`).join('')+`<tr><td><b>Total</b></td><td></td><td class="r"><b>${num(T0.p)}</b></td>${mostraAj?`<td class="r"><b>${num(T0.aj)}</b></td>`:''}<td class="r"><b>${num(T0.s)}</b></td><td class="r"><b>${num(T0.rt)}</b></td><td class="r"><b>${num(T0.v)}</b></td><td class="r"><b>${num(T0.e)}</b></td><td></td></tr></table></div>`:'<div class="vazio">Nenhum movimento neste período</div>'}</div>
-  <div class="card"><h3>Produção por dia (kg)</h3>${barras(R,'p','')}</div>
-  <div class="card"><h3>Vendido por dia (kg)</h3>${barras(R,'v','e')}</div>
-  <div class="card"><h3>Saldo final por dia (kg)</h3>${barras(R,'fim','')}</div>
-  <div class="card"><h3>Vendedores: vendido no período</h3>${vs.length?vs.map(v=>{const x=pv[v].s-pv[v].r;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%"></i></div><b>${num(x)} kg<br><small style="font-weight:400">volta ${pv[v].s?num(pv[v].r/pv[v].s*100):0}%</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
-  <div class="card"><h3>Clientes: entregas no período</h3>${cs.length?cs.map(c=>`<div class="hb"><span>${esc(c)}</span><div class="t"><i style="width:${pc[c].e/mc*100}%"></i></div><b>${num(pc[c].e)} kg</b></div>`).join(''):'<div class="vazio">Sem entregas no período</div>'}</div>`}
+  const sel=(k,rot,v,campo)=>`<select onchange="REL.${campo}=this.value;render()"><option value="">${rot}</option>${nomes(k).map(x=>`<option value="${esc(x)}" ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  return`<div class="card noprint"><div class="chips">${chip('1','Hoje')}${chip('7','7 dias')}${chip('30','30 dias')}${chip('mes','Este mês')}${chip('mant','Mês passado')}</div>
+  <details><summary>Mais filtros</summary><div class="row" style="margin-top:6px"><input type="date" value="${REL.de}" onchange="REL.de=this.value;REL.pre='';render()"><span>até</span><input type="date" value="${REL.ate}" onchange="REL.ate=this.value;REL.pre='';render()"></div>${sel('vendedor','Todos os vendedores',REL.vend,'vend')}${sel('cliente','Todos os clientes',REL.cli,'cli')}</details>
+  <button class="save" style="background:#0f766e;margin-top:10px;padding:13px;font-size:16px" onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>
+  <div class="onlyprint"><h2 style="margin:0">Produção Divina Goma: relatório gerencial</h2><div>Período: ${br(de)} a ${br(ate)}${REL.vend?' · Vendedor: '+esc(REL.vend):''}${REL.cli?' · Cliente: '+esc(REL.cli):''}</div></div>
+  <div class="lbl" style="margin:0 4px 8px">${br(de)} a ${br(ate)}${REL.vend||REL.cli?' · filtro ativo (vale para saídas, retornos e entregas)':''}</div>
+  <div class="tiles">${tile('🏭','Produzido',T0.p,delta(T0.p,P.p))}${tile('💰','Vendido pelos vendedores',T0.v,delta(T0.v,P.v))}${tile('📦','Entregas a clientes',T0.e,delta(T0.e,P.e))}${tile('📊','Saldo no fim do período',saldoFim,'<small>&nbsp;</small>')}</div>
+  ${ins.length?`<div class="card"><h3>💡 O que os números dizem</h3>${ins.map(t=>`<div class="ins">${t}</div>`).join('')}</div>`:''}
+  <div class="card"><h3>Produção, saídas e saldo${bk>1?' (por semana)':''}</h3>${R.length?svgPrincipal(B):''}<div class="leg"><span><i style="background:${COR.p}"></i>Produzido</span><span><i style="background:${COR.v}"></i>Saiu (vendido + entregas)</span><span><i style="background:${COR.s}"></i>Saldo final</span></div></div>
+  ${parts.length?`<div class="card"><h3>Para onde foi a goma</h3>${svgDonut(parts)}</div>`:''}
+  ${wmax>0?`<div class="card"><h3>Saída média por dia da semana (kg)</h3>${[1,2,3,4,5,6,0].map(w=>`<div class="hb"><span>${DSEM[w].slice(0,3)}</span><div class="t"><i style="width:${wm[w]/wmax*100}%;background:${w===wbest?COR.v:COR.p}"></i></div><b>${num(wm[w])}</b></div>`).join('')}</div>`:''}
+  <div class="card"><h3>Vendedores</h3>${vs.length?vs.map(v=>{const x=pv[v].s-pv[v].r;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%;background:${COR.v}"></i></div><b>${num(x)} kg<br><small style="font-weight:400">voltou ${pv[v].s?pct(pv[v].r/pv[v].s*100):0}%</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
+  <div class="card"><h3>Clientes (entregas)</h3>${cs.length?cs.map(c=>`<div class="hb"><span>${esc(c)}</span><div class="t"><i style="width:${pc[c].e/mc*100}%;background:${COR.e}"></i></div><b>${num(pc[c].e)} kg</b></div>`).join(''):'<div class="vazio">Sem entregas no período</div>'}</div>
+  <div class="card"><details><summary>📋 Ver dia a dia</summary><div class="chips" style="margin:6px 0 10px">${ord('data','Data')}${ord('prod','Maior produção')}${ord('vend','Mais vendeu')}${ord('ent','Maior entrega')}${ord('saldo','Maior saldo')}</div>
+  ${linhas.length?`<div style="overflow-x:auto"><table style="font-size:12px"><tr><th>Dia</th><th class="r">Produziu</th><th class="r">Saiu</th><th class="r">Voltou</th><th class="r">Entregas</th><th class="r">Saldo</th></tr>`+linhas.map(r=>`<tr><td>${curto(r.d)}</td><td class="r">${num(r.p)}</td><td class="r">${num(r.s)}</td><td class="r">${num(r.rt)}</td><td class="r">${num(r.e)}</td><td class="r"><b>${num(r.fim)}</b></td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="r"><b>${num(T0.p)}</b></td><td class="r"><b>${num(T0.s)}</b></td><td class="r"><b>${num(T0.rt)}</b></td><td class="r"><b>${num(T0.e)}</b></td><td></td></tr></table></div>`:'<div class="vazio">Nenhum movimento neste período</div>'}</details></div>`}
 
 function ult(){try{return localStorage.gomaUltBackup||''}catch(e){return ''}}
 function dias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
-function nLocais(){try{return JSON.parse(localStorage.goma||'[]').length}catch(e){return 0}}
 function telaConexao(){const m=modo();
   if(m==='gs')return`<div class="card"><h3>🔗 Google Sheets</h3><div class="lbl" style="margin:0">✅ Conectado: você está usando o sistema pelo link do Apps Script.</div></div>`;
-  const st={url:'✅ <b>Conectado.</b> Os lançamentos são gravados na sua planilha.',offline:'⚠️ <b>Sem conexão com a planilha.</b> Os lançamentos estão sendo guardados neste aparelho. Atualize o Code.gs no Apps Script (nova versão) e toque em "Tentar conectar de novo".',local:'⚠️ <b>Desconectado.</b> Os dados estão só neste aparelho (modo teste).'}[m];
-  const n=nLocais(),custom=(()=>{try{return localStorage.gomaUrl&&localStorage.gomaUrl!=='off'&&localStorage.gomaUrl!==URL_PADRAO}catch(e){return false}})();
+  const st=(m==='url'&&SEMCON)?'⚠️ <b>Sem conexão com a planilha agora.</b> Os lançamentos ficam guardados no aparelho e vão quando você tocar em Enviar. Se o Code.gs novo ainda não foi implantado, a conexão não funciona.':{url:'✅ <b>Conectado.</b> Os lançamentos são gravados na sua planilha.',offline:'⚠️ <b>Sem conexão com a planilha.</b> Os lançamentos estão sendo guardados neste aparelho. Atualize o Code.gs no Apps Script (nova versão) e toque em "Tentar conectar de novo".',local:'⚠️ <b>Desconectado.</b> Os dados estão só neste aparelho (modo teste).'}[m];
+  const custom=(()=>{try{return localStorage.gomaUrl&&localStorage.gomaUrl!=='off'&&localStorage.gomaUrl!==URL_PADRAO}catch(e){return false}})();
   return`<div class="card"><h3>🔗 Conexão com o Google Sheets</h3>
   <div class="lbl" style="margin-top:0">${st}</div>
-  ${m==='url'&&n>0?`<button class="save" style="margin:10px 0" onclick="enviarLocais()">📤 Enviar ${n} lançamentos guardados no aparelho para a planilha</button>`:''}
   <div class="lbl">Link do app da Web do Apps Script (termina em /exec):</div>
   <input type="text" id="urlgs" value="${esc(getUrl())}" placeholder="https://script.google.com/macros/s/.../exec">
   <div style="height:8px"></div><button class="save" style="background:#0f766e" onclick="conectar()">Salvar link e testar conexão</button>
-  ${m==='offline'?'<button class="btn" style="width:100%;margin-top:8px" onclick="conectar()">🔄 Tentar conectar de novo</button>':''}
+  ${m==='url'&&SEMCON?'<button class="btn" style="width:100%;margin-top:8px" onclick="conectar()">🔄 Tentar conectar de novo</button>':''}
   ${custom?'<button class="btn" style="width:100%;margin-top:8px" onclick="usarPadrao()">Voltar ao link padrão</button>':''}
   ${m!=='local'?'<button class="btn" style="width:100%;margin-top:8px" onclick="desconectar()">Desconectar (modo teste)</button>':''}
   <div class="lbl">Para trocar de conta: 1) faça o backup aqui embaixo, 2) troque o link acima, 3) restaure o backup.</div></div>`}
 async function conectar(){const u=document.getElementById('urlgs').value.trim();
   if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){toast('Link inválido: ele deve terminar em /exec',3500);return}
   let antes;try{antes=localStorage.gomaUrl;localStorage.gomaUrl=u}catch(e){toast('Este navegador não deixa salvar o link',3500);return}
-  toast('Testando conexão...',6000);const off=OFF;OFF=false;
-  try{const l=await api('listar'),c=await api('cadastros');D=l;CAD=c;subtitulo();toast('✅ Conectado: '+D.length+' lançamentos na planilha',3000);render()}
-  catch(e){OFF=off;try{antes===undefined?localStorage.removeItem('gomaUrl'):localStorage.gomaUrl=antes}catch(x){}
+  toast('Testando conexão...',6000);
+  try{await remoto('listar',[]);BASE_OK=false;SEMCON=false;D=await api('listar');CAD=await api('cadastros');subtitulo();toast('✅ Conectado: '+D.length+' lançamentos na planilha',3500);render()}
+  catch(e){try{antes===undefined?localStorage.removeItem('gomaUrl'):localStorage.gomaUrl=antes}catch(x){}
     toast('Não conectou. Confira se o Code.gs novo foi implantado (nova versão) com acesso "Qualquer pessoa".',5500)}}
-async function usarPadrao(){try{localStorage.removeItem('gomaUrl')}catch(e){}OFF=false;await carregar();toast('Link padrão restaurado',2500)}
+async function usarPadrao(){try{localStorage.removeItem('gomaUrl')}catch(e){}BASE_OK=false;SEMCON=false;await carregar();toast('Link padrão restaurado',2500)}
 async function desconectar(){if(!confirm('Voltar ao modo teste? Os lançamentos passam a ficar só neste aparelho.'))return;
-  try{localStorage.gomaUrl='off'}catch(e){}OFF=false;await carregar()}
-async function enviarLocais(){let movs=[],cad={};try{movs=JSON.parse(localStorage.goma||'[]');cad=JSON.parse(localStorage.gomaCad||'{}')}catch(e){}
-  if(!movs.length)return;if(!confirm('Enviar '+movs.length+' lançamentos guardados neste aparelho para a planilha?'))return;
-  toast('Enviando...',8000);
-  try{await remoto('salvarVarios',[movs,cad]);try{localStorage.removeItem('goma');localStorage.removeItem('gomaCad')}catch(e){}
-    D=await api('listar');CAD=await api('cadastros');toast('✅ '+movs.length+' lançamentos enviados',3500);render()}
-  catch(e){toast('Não foi possível enviar agora. Seus dados continuam guardados no aparelho.',5000)}}
-function telaEnvio(){const m=manual();if(OFF||(!GS&&!getUrl()))return'';
+  try{localStorage.gomaUrl='off'}catch(e){}BASE_OK=false;SEMCON=false;await carregar()}
+function telaEnvio(){const m=manual();if(!GS&&!getUrl())return'';
   return`<div class="card"><h3>📤 Envio para a planilha</h3>
   <div class="grid"><button class="btn ${m?'on':''}" onclick="setEnvio('manual')">No fim do dia<br><small>rápido</small></button><button class="btn ${!m?'on':''}" onclick="setEnvio('auto')">Automático<br><small>a cada lançamento</small></button></div>
   <div class="lbl">${m?'Os lançamentos ficam guardados no aparelho, sem demora, e vão para a planilha quando você tocar em <b>📤 Enviar</b>.':'Cada lançamento vai para a planilha na hora (pode demorar um pouco).'}</div></div>`}
@@ -369,8 +440,9 @@ async function lerArquivo(inp){const f=inp.files[0];if(!f)return;let b;
   catch(e){toast(msgErro(e),4000)}
   inp.value='';render()}
 
+window.onbeforeprint=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
-render();carregar();
+migraLocal();render();carregar();
 </script>
 </body>
 </html>
