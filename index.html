@@ -145,7 +145,7 @@ function h(s){let x=5381;for(const c of String(s))x=((x<<5)+x+c.charCodeAt(0))|0
 const PWH=-2029777028;
 function msgErro(e){const m=String(e&&e.message||e).replace(/^Error:\s*/,'');return /senha|tentativas/i.test(m)?m:'Erro. Atualizou o Code.gs?'};
 const URL_PADRAO='https://script.google.com/macros/s/AKfycbwTP54IIFNFgcX9IJYJI5iLViv8WS0ovmav1Q7isLm9nLTLeqpGiCHKpJzA4QQOlJgN1w/exec';
-let SEMCON=false;
+let SEMCON=false,LOAD=true;
 function getUrl(){try{const v=localStorage.gomaUrl;return v==='off'?'':(v||URL_PADRAO)}catch(e){return URL_PADRAO}}
 function modo(){return GS?'gs':!getUrl()?'local':'url'}
 function remoto(real,a){return fetch(getUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:real,args:a})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.erro||'erro');return j.data})}
@@ -191,7 +191,7 @@ async function apiSrv(fn,real,a){
 function navEnviar(){const b=document.getElementById('nvenv');if(!b)return;const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;
   b.style.display=(GS||getUrl())?'':'none';b.innerHTML='<b>📤'+(n?'<i class="bd">'+n+'</i>':'')+'</b>Enviar';b.classList.toggle('pend',n>0)}
 function saldoAtual(){const ks=Object.keys(grupos()).sort();return ks.length?resumo(ks[ks.length-1]).fim:0}
-function estqBar(){const v=saldoAtual(),f=fard(v);return`<div class="estq noprint">📦 Estoque agora: <b>${num(v)} kg</b>${f?' <span>('+f+')</span>':''}</div>`}
+function estqBar(){const v=saldoAtual(),f=fard(v),com=GS||getUrl(),st=com&&LOAD?' · atualizando...':com&&SEMCON?' · dados do aparelho, sem conexão':'';return`<div class="estq noprint">📦 Estoque agora: <b>${num(v)} kg</b>${f?' <span>('+f+')</span>':''}${st?'<span>'+st+'</span>':''}</div>`}
 function pendBar(){const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;if(!n||(!GS&&!getUrl()))return'';
   return`<div class="card noprint" style="background:#fef3c7"><div class="row"><div style="flex:1"><b>⏳ ${PEND.length} lançamento(s) aguardando envio</b>${DEL.length?'<br><small>'+DEL.length+' exclusão(ões) pendente(s)</small>':''}<br><small>Estão só neste aparelho até você enviar.</small></div><button class="save" style="width:auto;padding:12px 16px;font-size:15px" onclick="enviarPend()">📤 Enviar</button></div></div>`}
 async function enviarPend(){if(!PEND.length&&!DEL.length&&!PCAD.vendedor.length&&!PCAD.cliente.length){toast('Nada para enviar');return}
@@ -217,6 +217,7 @@ function api(fn,...a){const real=MAPA[fn]||fn;
   if(fn==='excluir'){localStorage.goma=JSON.stringify(db.filter(m=>m.id!==a[0]));return ok(true)}
   localStorage.goma=JSON.stringify(db);ok(true)})}
 async function carregar(){try{D=await api('listar');CAD=await api('cadastros')}catch(e){toast('Erro ao carregar')}
+  LOAD=false;
   if(SEMCON)toast('Sem conexão com a planilha. Os lançamentos ficam guardados no aparelho e você envia depois.',4500);
   subtitulo();render()}
 
@@ -515,7 +516,8 @@ async function lerArquivo(inp){const f=inp.files[0];if(!f)return;let b;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(GS||getUrl())&&!document.getElementById('modal').style.display.includes('flex')){BASE_OK=false;carregar()}});
 window.onbeforeprint=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='enviar'){enviarPend();return}view=b.dataset.v;render()});
-migraLocal();render();carregar();
+migraLocal();if(GS||getUrl()){BASE=norm(cacheGet('gomaBase',[]));refazD();CAD=cadMerge(cacheGet('gomaCadBase',{vendedor:[],cliente:[]}))}
+render();carregar();
 </script>
 </body>
 </html>
