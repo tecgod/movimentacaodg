@@ -116,13 +116,15 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px}
 <div id="toast"></div>
 
 <script>
-const T={PRODUCAO:{n:'Produção',i:'🏭',s:1},SAIDA:{n:'Saída p/ vendedor',i:'🚚',s:-1},RETORNO:{n:'Retorno do vendedor',i:'↩️',s:1},ENTREGA:{n:'Saída p/ entrega',i:'📦',s:-1},SALDO:{n:'Saldo inicial / sobra',i:'⚖️',s:1},BRINDE:{n:'Brinde',i:'🎁',s:-1},AJUSTE:{n:'Ajuste de estoque',i:'⚖️',s:1}};
-function tiposBtn(){const b=['PRODUCAO','SAIDA','RETORNO','ENTREGA','BRINDE'];return editId&&!b.includes(tipo)?[...b,tipo]:b}
-function preco(){try{return parseFloat(String(localStorage.gomaPreco||'6').replace(',','.'))||0}catch(e){return 6}}
+const T={PRODUCAO:{n:'Produção',i:'🏭',s:1},SAIDA:{n:'Saída p/ vendedor',i:'🚚',s:-1},RETORNO:{n:'Retorno do vendedor',i:'↩️',s:1},ENTREGA:{n:'Saída p/ entrega',i:'📦',s:-1},SALDO:{n:'Saldo inicial / sobra',i:'⚖️',s:1},BRINDE:{n:'Brinde',i:'🎁',s:-1},AJUSTE:{n:'Ajuste de estoque',i:'⚖️',s:1},TROCA:{n:'Troca',i:'🔁',s:-1}};
+function tiposBtn(){const b=['PRODUCAO','SAIDA','RETORNO','ENTREGA','BRINDE','TROCA'];return editId&&!b.includes(tipo)?[...b,tipo]:b}
+function preco(){return 6}
 function R$(x){return 'R$ '+x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
-const PESSOA=['SAIDA','RETORNO','ENTREGA','BRINDE'];
+const PESSOA=['SAIDA','RETORNO','ENTREGA','BRINDE','TROCA'];
+const MOTIVOS=['Perto de vencer','Pacote rasgado','Mofou','Outro'];
+const PRECOS_BASE=[5,5.5,5.8,6];
 const FARDO=10;
-let D=[],CAD={vendedor:[],cliente:[]},pessoa='',editId=null,pickQ='',PL=[],view='lancar',tipo='PRODUCAO',un='kg',val='',obs='',dataLanc=hoje(),dia=hoje(),per=14;
+let D=[],CAD={vendedor:[],cliente:[],preco:[]},pessoa='',editId=null,precoSel=6,motivo='',pickQ='',PL=[],view='lancar',tipo='PRODUCAO',un='kg',val='',obs='',dataLanc=hoje(),dia=hoje(),per=14;
 
 // ---------- utilidades ----------
 function hoje(o=0){const d=new Date();d.setDate(d.getDate()+o);return d.toLocaleDateString('sv')}
@@ -156,9 +158,9 @@ try{PEND=JSON.parse(localStorage.gomaPend||'[]');DEL=JSON.parse(localStorage.gom
 function cacheSet(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}}
 function cacheGet(k,d){try{return JSON.parse(localStorage[k]||'null')||d}catch(e){return d}}
 const norm=l=>l.map(m=>m.tipo==='PERDA'?{...m,tipo:'BRINDE'}:m);
-let PCAD=cacheGet('gomaPendCad',{vendedor:[],cliente:[]});
+let PCAD=cacheGet('gomaPendCad',{vendedor:[],cliente:[],preco:[]});PCAD.preco=PCAD.preco||[];
 function persiste(){cacheSet('gomaPend',PEND);cacheSet('gomaDel',DEL);cacheSet('gomaPendCad',PCAD)}
-function cadMerge(c){const o={vendedor:[...c.vendedor],cliente:[...c.cliente]};['vendedor','cliente'].forEach(k=>PCAD[k].forEach(n=>{if(!o[k].some(x=>x.toLowerCase()===n.toLowerCase()))o[k].push(n)}));return o}
+function cadMerge(c){const o={vendedor:[...(c.vendedor||[])],cliente:[...(c.cliente||[])],preco:[...(c.preco||[])]};['vendedor','cliente','preco'].forEach(k=>(PCAD[k]||[]).forEach(n=>{if(!o[k].some(x=>String(x).toLowerCase()===String(n).toLowerCase()))o[k].push(n)}));return o}
 function migraLocal(){if(GS||!getUrl())return;try{const old=JSON.parse(localStorage.goma||'[]');
   if(old.length){old.forEach(m=>PEND.push({...m,id:'p'+Math.random().toString(36).slice(2,10)}));localStorage.removeItem('goma')}
   const oc=JSON.parse(localStorage.gomaCad||'null');if(oc){['vendedor','cliente'].forEach(k=>(oc[k]||[]).forEach(n=>{if(!PCAD[k].includes(n))PCAD[k].push(n)}));localStorage.removeItem('gomaCad')}
@@ -167,7 +169,7 @@ function refazD(){D=BASE.filter(m=>!DEL.includes(m.id)).concat(PEND)}
 function manual(){try{return (localStorage.gomaEnvio||'manual')==='manual'}catch(e){return true}}
 function srv(real,a){return GS?new Promise((ok,er)=>google.script.run.withSuccessHandler(ok).withFailureHandler(er)[real](...a)):remoto(real,a)}
 async function apiSrv(fn,real,a){
-  const CB0={vendedor:[],cliente:[]};
+  const CB0={vendedor:[],cliente:[],preco:[]};
   if(fn==='listar'){if(manual()&&BASE_OK){refazD();return D}
     try{BASE=norm(await srv(real,a));SEMCON=false;cacheSet('gomaBase',BASE)}catch(e){BASE=norm(cacheGet('gomaBase',[]));SEMCON=true}
     BASE_OK=true;refazD();return D}
@@ -186,17 +188,17 @@ async function apiSrv(fn,real,a){
   if(fn==='delCad'){const k=a[0],nome=a[1],cb=cacheGet('gomaCadBase',CB0);PCAD[k]=PCAD[k].filter(x=>x!==nome);cb[k]=(cb[k]||[]).filter(x=>x!==nome);cacheSet('gomaCadBase',cb);persiste();
     srv(real,a).catch(()=>toast('Não consegui tirar da planilha agora. Tente de novo com conexão.',4000));return cadMerge(cb)}
   const r=await srv(real,a);
-  if(fn==='restaurar'||fn==='zerar'){PEND=[];DEL=[];PCAD={vendedor:[],cliente:[]};persiste();BASE_OK=false}
+  if(fn==='restaurar'||fn==='zerar'){PEND=[];DEL=[];PCAD={vendedor:[],cliente:[],preco:[]};persiste();BASE_OK=false}
   return r}
-function navEnviar(){const b=document.getElementById('nvenv');if(!b)return;const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;
+function navEnviar(){const b=document.getElementById('nvenv');if(!b)return;const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length+PCAD.preco.length;
   b.style.display=(GS||getUrl())?'':'none';b.innerHTML='<b>📤'+(n?'<i class="bd">'+n+'</i>':'')+'</b>Enviar';b.classList.toggle('pend',n>0)}
 function saldoAtual(){const ks=Object.keys(grupos()).sort();return ks.length?resumo(ks[ks.length-1]).fim:0}
 function estqBar(){const v=saldoAtual(),f=fard(v),com=GS||getUrl(),st=com&&LOAD?' · atualizando...':com&&SEMCON?' · dados do aparelho, sem conexão':'';return`<div class="estq noprint">📦 Estoque agora: <b>${num(v)} kg</b>${f?' <span>('+f+')</span>':''}${st?'<span>'+st+'</span>':''}</div>`}
-function pendBar(){const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length;if(!n||(!GS&&!getUrl()))return'';
+function pendBar(){const n=PEND.length+DEL.length+PCAD.vendedor.length+PCAD.cliente.length+PCAD.preco.length;if(!n||(!GS&&!getUrl()))return'';
   return`<div class="card noprint" style="background:#fef3c7"><div class="row"><div style="flex:1"><b>⏳ ${PEND.length} lançamento(s) aguardando envio</b>${DEL.length?'<br><small>'+DEL.length+' exclusão(ões) pendente(s)</small>':''}<br><small>Estão só neste aparelho até você enviar.</small></div><button class="save" style="width:auto;padding:12px 16px;font-size:15px" onclick="enviarPend()">📤 Enviar</button></div></div>`}
-async function enviarPend(){if(!PEND.length&&!DEL.length&&!PCAD.vendedor.length&&!PCAD.cliente.length){toast('Nada para enviar');return}
+async function enviarPend(){if(!PEND.length&&!DEL.length&&!PCAD.vendedor.length&&!PCAD.cliente.length&&!PCAD.preco.length){toast('Nada para enviar');return}
   toast('Enviando para a planilha...',9000);
-  try{const r=await srv('sincronizar',[PEND,DEL,PCAD]);PEND=[];DEL=[];PCAD={vendedor:[],cliente:[]};persiste();BASE_OK=false;D=await api('listar');CAD=await api('cadastros');subtitulo();toast('✅ Enviado: '+r.movimentos+' lançamentos'+(r.apagados?' e '+r.apagados+' exclusões':''),4000)}
+  try{const r=await srv('sincronizar',[PEND,DEL,PCAD]);PEND=[];DEL=[];PCAD={vendedor:[],cliente:[],preco:[]};persiste();BASE_OK=false;D=await api('listar');CAD=await api('cadastros');subtitulo();toast('✅ Enviado: '+r.movimentos+' lançamentos'+(r.apagados?' e '+r.apagados+' exclusões':''),4000)}
   catch(e){toast('Não consegui enviar agora (sem conexão ou o Code.gs novo ainda não foi implantado). Seus lançamentos continuam guardados no aparelho.',7000)}render()}
 function setEnvio(v){try{localStorage.gomaEnvio=v}catch(e){}render()}
 function api(fn,...a){const real=MAPA[fn]||fn;
@@ -204,14 +206,14 @@ function api(fn,...a){const real=MAPA[fn]||fn;
   return new Promise((ok,er)=>{
   if(fn==='verificar')return h(a[0])===PWH?ok(true):er(new Error('Senha incorreta'));
   if((fn==='zerar'||fn==='restaurar')&&h(a[1])!==PWH)return er(new Error('Senha incorreta'));
-  if(fn==='zerar'){localStorage.goma='[]';if(a[0])localStorage.gomaCad='{"vendedor":[],"cliente":[]}';return ok(true)}
-  if(fn==='cadastros'||fn==='addCad'||fn==='delCad'){const c=JSON.parse(localStorage.gomaCad||'{"vendedor":[],"cliente":[]}');
+  if(fn==='zerar'){localStorage.goma='[]';if(a[0])localStorage.gomaCad='{"vendedor":[],"cliente":[],"preco":[]}';return ok(true)}
+  if(fn==='cadastros'||fn==='addCad'||fn==='delCad'){const c=JSON.parse(localStorage.gomaCad||'{"vendedor":[],"cliente":[],"preco":[]}');c.preco=c.preco||[];
     if(fn==='addCad'&&a[1]&&!c[a[0]].some(x=>x.toLowerCase()===a[1].toLowerCase()))c[a[0]].push(a[1]);
     if(fn==='delCad')c[a[0]]=c[a[0]].filter(x=>x!==a[1]);
     localStorage.gomaCad=JSON.stringify(c);return ok(c)}
   const db=JSON.parse(localStorage.goma||'[]');
-  if(fn==='backup')return ok({sistema:'producao-goma',versao:1,data:new Date().toISOString(),movimentos:db,cadastros:JSON.parse(localStorage.gomaCad||'{"vendedor":[],"cliente":[]}')});
-  if(fn==='restaurar'){localStorage.goma=JSON.stringify(a[0].movimentos);localStorage.gomaCad=JSON.stringify(a[0].cadastros||{vendedor:[],cliente:[]});return ok({movimentos:a[0].movimentos.length,cadastros:0})}
+  if(fn==='backup')return ok({sistema:'producao-goma',versao:1,data:new Date().toISOString(),movimentos:db,cadastros:JSON.parse(localStorage.gomaCad||'{"vendedor":[],"cliente":[],"preco":[]}')});
+  if(fn==='restaurar'){localStorage.goma=JSON.stringify(a[0].movimentos);localStorage.gomaCad=JSON.stringify(a[0].cadastros||{vendedor:[],cliente:[],preco:[]});return ok({movimentos:a[0].movimentos.length,cadastros:0})}
   if(fn==='listar')return ok(norm(db));
   if(fn==='salvar'){db.push({...a[0],id:Math.random().toString(36).slice(2,10)})}
   if(fn==='excluir'){localStorage.goma=JSON.stringify(db.filter(m=>m.id!==a[0]));return ok(true)}
@@ -225,18 +227,20 @@ async function carregar(){try{D=await api('listar');CAD=await api('cadastros')}c
 let _cD=null,_cG=null;
 function grupos(){if(_cD===D)return _cG;const g={};D.forEach(m=>{(g[m.data]=g[m.data]||[]).push(m)});_cD=D;_cG=g;return g}
 // Um dia: o brinde que o vendedor deu já saiu junto com o que ele levou (não baixa duas vezes do estoque)
-function dia_(L){const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,BRINDE:0,AJUSTE:0},pp={};
-  L.forEach(m=>{x[m.tipo]+=m.kg;if(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE'){const q=pp[m.pessoa||'']=pp[m.pessoa||'']||{s:0,r:0,b:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg}});
-  let cob=0,extra=0;Object.keys(pp).forEach(k=>{const q=pp[k],c=Math.min(q.b,Math.max(0,q.s-q.r));cob+=c;extra+=q.b-c});
-  return{...x,cob,extra,vend:x.SAIDA-x.RETORNO-cob,net:x.PRODUCAO+x.SALDO+x.AJUSTE-x.SAIDA+x.RETORNO-x.ENTREGA-extra}}
+function dia_(L){const x={PRODUCAO:0,SAIDA:0,RETORNO:0,ENTREGA:0,SALDO:0,BRINDE:0,AJUSTE:0,TROCA:0},pp={};let fatE=0;
+  L.forEach(m=>{x[m.tipo]+=m.kg;
+    if(m.tipo==='ENTREGA')fatE+=m.kg*(m.preco||preco());
+    if(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE'){const q=pp[m.pessoa||'']=pp[m.pessoa||'']||{s:0,r:0,b:0,ps:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg;if(m.tipo==='SAIDA')q.ps+=m.kg*(m.preco||preco())}});
+  let cob=0,extra=0,fatV=0;Object.keys(pp).forEach(k=>{const q=pp[k],c=Math.min(q.b,Math.max(0,q.s-q.r));cob+=c;extra+=q.b-c;fatV+=Math.max(0,q.s-q.r-c)*(q.s>0?q.ps/q.s:preco())});
+  return{...x,cob,extra,fatE,fatV,vend:x.SAIDA-x.RETORNO-cob,net:x.PRODUCAO+x.SALDO+x.AJUSTE-x.SAIDA+x.RETORNO-x.ENTREGA-x.TROCA-extra}}
 function resumo(d){const g=grupos();let ant=0;Object.keys(g).forEach(k=>{if(k<d)ant+=dia_(g[k]).net});
   const r=dia_(g[d]||[]);return{ant,...r,fim:ant+r.net}}
 function porVendDias(de,ate){const g=grupos(),o={};
   Object.keys(g).filter(k=>k>=de&&k<=ate).forEach(k=>{const pp={};
-    g[k].forEach(m=>{if((m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa){const q=pp[m.pessoa]=pp[m.pessoa]||{s:0,r:0,b:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg}});
-    Object.keys(pp).forEach(n=>{const q=pp[n],c=Math.min(q.b,Math.max(0,q.s-q.r)),t=o[n]=o[n]||{s:0,r:0,b:0,v:0};t.s+=q.s;t.r+=q.r;t.b+=q.b;t.v+=q.s-q.r-c})});return o}
+    g[k].forEach(m=>{if((m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa){const q=pp[m.pessoa]=pp[m.pessoa]||{s:0,r:0,b:0,ps:0};q[m.tipo==='SAIDA'?'s':m.tipo==='RETORNO'?'r':'b']+=m.kg;if(m.tipo==='SAIDA')q.ps+=m.kg*(m.preco||preco())}});
+    Object.keys(pp).forEach(n=>{const q=pp[n],c=Math.min(q.b,Math.max(0,q.s-q.r)),v=q.s-q.r-c,t=o[n]=o[n]||{s:0,r:0,b:0,v:0,rev:0};t.s+=q.s;t.r+=q.r;t.b+=q.b;t.v+=v;t.rev+=Math.max(0,v)*(q.s>0?q.ps/q.s:preco())})});return o}
 function porPessoa(lista,tipos){const o={};lista.filter(m=>tipos.includes(m.tipo)&&m.pessoa).forEach(m=>{
-  o[m.pessoa]=o[m.pessoa]||{s:0,r:0,e:0};if(m.tipo==='SAIDA')o[m.pessoa].s+=m.kg;else if(m.tipo==='RETORNO')o[m.pessoa].r+=m.kg;else o[m.pessoa].e+=m.kg});return o}
+  const q=o[m.pessoa]=o[m.pessoa]||{s:0,r:0,e:0,rev:0};if(m.tipo==='SAIDA')q.s+=m.kg;else if(m.tipo==='RETORNO')q.r+=m.kg;else{q.e+=m.kg;if(m.tipo==='ENTREGA')q.rev+=m.kg*(m.preco||preco())}});return o}
 function kpi(l,kg,cl=''){return`<div class="kpi ${cl}"><span>${l}</span><b>${num(kg)} kg</b><small>${kg>=FARDO?fmt(kg).split('(')[1].replace(')',''):''}</small></div>`}
 
 // ---------- telas ----------
@@ -253,7 +257,9 @@ function telaLancar(){
   const r=resumo(dataLanc);
   return`<div class="card">${editId?`<div class="kpi" style="background:#fef3c7;margin-bottom:10px"><span>✏️ Editando um lançamento já salvo</span><button class="btn" style="margin-top:6px;padding:8px" onclick="cancelaEdicao()">Cancelar edição</button></div>`:''}<h3>O que aconteceu?</h3><div class="grid">`+
   tiposBtn().map(k=>`<button class="btn ${tipo===k?'on':''}" onclick="setTipo('${k}')">${T[k].i}<br>${T[k].n}</button>`).join('')+`</div>`+
-  (PESSOA.includes(tipo)?`<div class="lbl">${tipo==='ENTREGA'?'Cliente':tipo==='BRINDE'?'Quem deu o brinde':'Vendedor'}</div><button class="btn ${pessoa?'on':''}" style="width:100%;text-align:left;padding:14px;font-size:17px" onclick="abrirPick()">${pessoa?'👤 '+esc(pessoa):'Toque para escolher ▾'}</button>`:'')+dicaVend()+
+  (PESSOA.includes(tipo)?`<div class="lbl">${tipo==='ENTREGA'||tipo==='TROCA'?'Cliente':tipo==='BRINDE'?'Quem deu o brinde':'Vendedor'}</div><button class="btn ${pessoa?'on':''}" style="width:100%;text-align:left;padding:14px;font-size:17px" onclick="abrirPick()">${pessoa?'👤 '+esc(pessoa):'Toque para escolher ▾'}</button>`:'')+dicaVend()+
+  (tipo==='TROCA'?`<div class="lbl">Motivo da troca</div><div class="chips">${MOTIVOS.map(x=>`<button class="chip ${motivo===x?'on':''}" onclick="motivo='${x}';render()">${x}</button>`).join('')}</div>`:'')+
+  (['SAIDA','ENTREGA'].includes(tipo)?`<div class="lbl">Preço do quilo</div><button class="btn" style="width:100%;text-align:left;padding:14px;font-size:17px" onclick="abrirPreco()">💲 ${R$(precoSel)} ▾</button>`:'')+
   `<div class="lbl">Quantidade</div>
   <div class="grid" style="margin-bottom:8px"><button class="btn ${un==='kg'?'on':''}" onclick="un='kg';render()">Quilos</button><button class="btn ${un==='fardo'?'on':''}" onclick="un='fardo';render()">Fardos (×10 kg)</button></div>
   <input type="number" inputmode="decimal" class="big" id="qtd" value="${val}" oninput="val=this.value;prev()" placeholder="0">
@@ -270,11 +276,19 @@ function dicaVend(){if(!pessoa||!['SAIDA','RETORNO','BRINDE'].includes(tipo))ret
   if(!q)return`<div class="dica">${esc(pessoa)} ainda não levou goma em ${br(dataLanc)}.</div>`;
   const com=Math.max(0,q.s-q.r-q.b);
   return`<div class="dica">${esc(pessoa)} em ${br(dataLanc)}: levou <b>${num(q.s)} kg</b> · voltou ${num(q.r)} kg · brinde ${num(q.b)} kg<br>Ainda com ele: <b>${num(com)} kg</b></div>`}
-function chave(){return tipo==='ENTREGA'?'cliente':'vendedor'}
+function chave(){return tipo==='ENTREGA'||tipo==='TROCA'?'cliente':'vendedor'}
 function setTipo(k){const old=chave();tipo=k;if(chave()!==old||!PESSOA.includes(k))pessoa='';render()}
 function abrirPick(){pickQ='';const k=chave();
   document.getElementById('sheet').innerHTML=`<h3>${k==='cliente'?'Clientes':'Vendedores'}</h3><div class="row"><input type="text" id="pq" placeholder="Buscar ou digitar novo nome" oninput="pickQ=this.value;listaPick()"><button class="plus" id="pl" onclick="novoCad()" disabled>+</button></div><div id="plist"></div><button class="btn" style="width:100%;margin-top:10px" onclick="fechaPick()">Fechar</button>`;
   document.getElementById('modal').style.display='flex';listaPick()}
+function precosLista(){const extra=(CAD.preco||[]).map(Number).filter(x=>x>0&&!PRECOS_BASE.includes(x));return[...PRECOS_BASE,...extra].sort((a,b)=>a-b)}
+function abrirPreco(){document.getElementById('sheet').innerHTML=`<h3>Preço do quilo</h3><div id="plist2"></div><div class="lbl">Outro preço</div><div class="row"><input type="text" inputmode="decimal" id="np" placeholder="Ex.: 5,70"><button class="plus" onclick="novoPreco()">+</button></div><button class="btn" style="width:100%;margin-top:10px" onclick="fechaPick()">Fechar</button>`;
+  document.getElementById('modal').style.display='flex';listaPreco()}
+function listaPreco(){document.getElementById('plist2').innerHTML=precosLista().map(p=>`<div class="pi"><button class="chip ${p===precoSel?'on':''}" onclick="escolhePreco(${p})">${R$(p)}</button>${PRECOS_BASE.includes(p)?'':`<button class="x" onclick="tiraPreco(${p})">✕</button>`}</div>`).join('')}
+function escolhePreco(p){precoSel=p;fechaPick();render()}
+async function novoPreco(){const v=parseFloat(String(document.getElementById('np').value).replace(',','.'));if(!(v>0)){toast('Digite um preço, ex.: 5,70',3000);return}
+  const p=Math.round(v*100)/100;if(!PRECOS_BASE.includes(p)&&!(CAD.preco||[]).map(Number).includes(p))CAD=await api('addCad','preco',String(p));precoSel=p;fechaPick();render()}
+async function tiraPreco(p){if(!confirm('Tirar '+R$(p)+' da lista?'))return;CAD=await api('delCad','preco',String(p));if(precoSel===p)precoSel=6;listaPreco();render()}
 function fechaPick(){document.getElementById('modal').style.display='none'}
 function listaPick(){const k=chave(),q=pickQ.trim().toLowerCase();
   PL=CAD[k].filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b,'pt-BR'));
@@ -287,21 +301,21 @@ async function novoCad(){const nome=pickQ.trim();if(!nome)return;
 async function removeCad(i){const n=PL[i];if(!confirm('Tirar "'+n+'" da lista? (os lançamentos antigos continuam)'))return;
   CAD=await api('delCad',chave(),n);if(pessoa===n)pessoa='';listaPick();render()}
 function prev(){const kg=kgDigitado(),e=document.getElementById('prev'),b=document.getElementById('sv');if(!e)return;
-  e.textContent=kg>0?'= '+fmt(kg):'';
-  b.disabled=kg<=0||(PESSOA.includes(tipo)&&!pessoa)}
+  e.textContent=kg>0?'= '+fmt(kg)+(['SAIDA','ENTREGA'].includes(tipo)?' · '+R$(kg*precoSel):''):'';
+  b.disabled=kg<=0||(PESSOA.includes(tipo)&&!pessoa)||(tipo==='TROCA'&&!motivo)}
 
 async function salvar(){
   const kg=kgDigitado();if(kg<=0)return;
   const velho=editId?D.find(x=>x.id===editId):null;
-  const m={data:dataLanc,hora:velho?velho.hora:new Date().toTimeString().slice(0,5),tipo,pessoa:PESSOA.includes(tipo)?pessoa:'',kg,obs};
+  const m={data:dataLanc,hora:velho?velho.hora:new Date().toTimeString().slice(0,5),tipo,pessoa:PESSOA.includes(tipo)?pessoa:'',kg,obs:tipo==='TROCA'?(motivo+(obs?' · '+obs:'')):obs,preco:['SAIDA','ENTREGA'].includes(tipo)?precoSel:0};
   const b=document.getElementById('sv');b.disabled=true;b.textContent='Salvando...';
-  try{await api('salvar',m);if(editId){await api('excluir',editId);editId=null}D=await api('listar');toast(T[tipo].i+' '+fmt(kg)+' salvo');val='';obs='';if(tipo==='ENTREGA')pessoa=''}
+  try{await api('salvar',m);if(editId){await api('excluir',editId);editId=null}D=await api('listar');toast(T[tipo].i+' '+fmt(kg)+' salvo');val='';obs='';if(tipo==='ENTREGA'||tipo==='TROCA')pessoa='';precoSel=6;motivo=''}
   catch(e){toast('Erro ao salvar')}
   render()}
 
 function editar(id){const m=D.find(x=>x.id===id);if(!m||m.tipo==='AJUSTE')return;
-  tipo=m.tipo;pessoa=m.pessoa||'';un='kg';val=String(m.kg);obs=m.obs||'';dataLanc=m.data;editId=id;view='lancar';render()}
-function cancelaEdicao(){editId=null;val='';obs='';pessoa='';render()}
+  tipo=m.tipo;pessoa=m.pessoa||'';un='kg';val=String(m.kg);obs=m.obs||'';motivo='';if(m.tipo==='TROCA'){const mm=MOTIVOS.find(x=>obs.startsWith(x));if(mm){motivo=mm;obs=obs.slice(mm.length).replace(/^ · /,'')}}precoSel=m.preco||6;dataLanc=m.data;editId=id;view='lancar';render()}
+function cancelaEdicao(){editId=null;val='';obs='';pessoa='';precoSel=6;motivo='';render()}
 async function zerar(){const n=D.length,senha=document.getElementById('zsenha').value;
   if(!senha){toast('Digite a senha para zerar',3000);return}
   try{await api('verificar',senha)}catch(e){toast(msgErro(e),4000);return}
@@ -310,7 +324,7 @@ async function zerar(){const n=D.length,senha=document.getElementById('zsenha').
   try{await api('zerar',document.getElementById('zcad').checked,senha);D=await api('listar');CAD=await api('cadastros');toast('✅ Sistema zerado',3000)}catch(e){toast(msgErro(e),4500)}render()}
 async function apagar(id){if(!confirm('Apagar este lançamento?'))return;await api('excluir',id);D=await api('listar');render()}
 
-const COR={p:'#0f766e',v:'#f59e0b',e:'#6366f1',s:'#14302c',x:'#ec4899'};
+const COR={p:'#0f766e',v:'#f59e0b',e:'#6366f1',s:'#14302c',x:'#ec4899',t:'#0ea5e9'};
 function fard(n){n=Math.abs(r2(n));const f=Math.floor(n/FARDO),r=r2(n-f*FARDO);return f>0?f+(f===1?' fardo':' fardos')+(r>0?' + '+num(r)+' kg':''):''}
 function telaDia(){
   const r=resumo(dia),L=D.filter(m=>m.data===dia).sort((a,b)=>a.hora<b.hora?-1:1);
@@ -324,15 +338,17 @@ function telaDia(){
   ${ln('-','Saiu com vendedores',r.SAIDA,COR.v)}
   ${ln('+','Voltou dos vendedores',r.RETORNO,COR.p)}
   ${ln('-','Saída para entrega',r.ENTREGA,COR.e)}
+  ${r.TROCA?ln('-','Trocas (substituição)',r.TROCA,COR.t):''}
   ${r.extra?ln('-','Brindes (do estoque da fábrica)',r.extra,COR.x):''}
   ${r.AJUSTE?ln(r.AJUSTE>0?'+':'-','Ajuste da conferência do estoque',Math.abs(r.AJUSTE),r.AJUSTE>0?COR.p:COR.x):''}
   <div class="fim"><div>Saldo no fim do dia<small>amanhã começa com este saldo</small></div><div style="text-align:right"><b>${num(r.fim)} kg</b><small>${fard(r.fim)}</small></div></div>
-  ${r.SAIDA?`<div class="lbl">Os vendedores levaram ${num(r.SAIDA)} kg e venderam <b>${num(r.vend)} kg</b>.</div>`:''}${r.BRINDE?`<div class="lbl">🎁 Brindes do dia: <b>${num(r.BRINDE)} kg</b>${r.cob?' ('+num(r.cob)+' kg do que os vendedores levaram'+(r.extra?' e '+num(r.extra)+' kg do estoque da fábrica':'')+')':(r.extra?' (do estoque da fábrica)':'')}</div>`:''}</div>`+
-  (Object.keys(pv).length?`<div class="card"><h3>Vendedores</h3>`+Object.keys(pv).map(v=>`<div class="li"><div><b>${esc(v)}</b><small>levou ${num(pv[v].s)} kg · voltou ${num(pv[v].r)} kg${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}</small></div><b>vendeu ${num(pv[v].v)} kg${preco()?'<small>'+R$(pv[v].v*preco())+'</small>':''}</b></div>`).join('')+`</div>`:'')+
-  (Object.keys(pc).length?`<div class="card"><h3>Entregas a clientes</h3>`+Object.keys(pc).map(c=>`<div class="li"><b>${esc(c)}</b><b>${num(pc[c].e)} kg</b></div>`).join('')+`</div>`:'')+
-  confCard(r)+`<div class="card"><h3>Movimentos do dia</h3>`+(L.length?L.map(m=>`<div class="mov"><span style="font-size:22px">${T[m.tipo].i}</span><div><b>${T[m.tipo].n}</b>${m.pessoa?' · '+esc(m.pessoa):''}<small>${m.hora}${m.obs?' · '+esc(m.obs):''}</small></div><b>${num(m.kg)} kg</b>${m.tipo==='AJUSTE'?'':`<button class="x noprint" style="background:#e0f2fe;color:#0369a1" onclick="editar('${m.id}')">✏️</button>`}<button class="x noprint" onclick="apagar('${m.id}')">✕</button></div>`).join(''):'<div class="vazio">Nenhum lançamento neste dia</div>')+`</div>
+  ${(r.fatV+r.fatE)>0?`<div class="lbl">💲 Vendas do dia: <b>${R$(r.fatV+r.fatE)}</b> (pelos preços lançados)</div>`:''}${r.SAIDA?`<div class="lbl">Os vendedores levaram ${num(r.SAIDA)} kg e venderam <b>${num(r.vend)} kg</b>.</div>`:''}${r.BRINDE?`<div class="lbl">🎁 Brindes do dia: <b>${num(r.BRINDE)} kg</b>${r.cob?' ('+num(r.cob)+' kg do que os vendedores levaram'+(r.extra?' e '+num(r.extra)+' kg do estoque da fábrica':'')+')':(r.extra?' (do estoque da fábrica)':'')}</div>`:''}</div>`+
+  (Object.keys(pv).length?`<div class="card"><h3>Vendedores</h3>`+Object.keys(pv).map(v=>`<div class="li"><div><b>${esc(v)}</b><small>levou ${num(pv[v].s)} kg · voltou ${num(pv[v].r)} kg${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}</small></div><b>vendeu ${num(pv[v].v)} kg<small>${R$(pv[v].rev)}</small></b></div>`).join('')+`</div>`:'')+
+  (Object.keys(pc).length?`<div class="card"><h3>Entregas a clientes</h3>`+Object.keys(pc).map(c=>`<div class="li"><b>${esc(c)}</b><b>${num(pc[c].e)} kg<small>${R$(pc[c].rev)}</small></b></div>`).join('')+`</div>`:'')+
+  trocasCard(L)+confCard(r)+`<div class="card"><h3>Movimentos do dia</h3>`+(L.length?L.map(m=>`<div class="mov"><span style="font-size:22px">${T[m.tipo].i}</span><div><b>${T[m.tipo].n}</b>${m.pessoa?' · '+esc(m.pessoa):''}<small>${m.hora}${m.obs?' · '+esc(m.obs):''}</small></div><b>${num(m.kg)} kg</b>${m.tipo==='AJUSTE'?'':`<button class="x noprint" style="background:#e0f2fe;color:#0369a1" onclick="editar('${m.id}')">✏️</button>`}<button class="x noprint" onclick="apagar('${m.id}')">✕</button></div>`).join(''):'<div class="vazio">Nenhum lançamento neste dia</div>')+`</div>
   <button class="save noprint" style="background:#16a34a;margin-bottom:10px" onclick="zap()">📲 Enviar resumo do dia no WhatsApp</button>
   <button class="save noprint" style="background:#0f766e" onclick="window.print()">🖨️ Imprimir / salvar PDF</button>`}
+function trocasCard(L){const t=L.filter(m=>m.tipo==='TROCA');if(!t.length)return'';return`<div class="card"><h3>🔁 Trocas do dia</h3>`+t.map(m=>`<div class="li"><div><b>${esc(m.pessoa)}</b><small>${esc(m.obs||'')}</small></div><b>${num(m.kg)} kg</b></div>`).join('')+`</div>`}
 function confCard(r){return`<div class="card noprint"><h3>⚖️ Conferir estoque</h3>
   <div class="lbl" style="margin-top:0">Pelo sistema, no fim de ${br(dia)} deve ter <b>${num(r.fim)} kg</b>. Conte o que tem de verdade e digite abaixo:</div>
   <input type="number" inputmode="decimal" id="cont" placeholder="Quantos kg tem de verdade? (10 kg = 1 fardo)">
@@ -352,10 +368,11 @@ function zap(){const r=resumo(dia),L=D.filter(m=>m.data===dia),pv=porVendDias(di
   if(r.SAIDA)t+='🚚 Saiu com vendedores: '+k(r.SAIDA)+'\n';
   if(r.RETORNO)t+='↩️ Voltou: '+k(r.RETORNO)+'\n';
   if(r.ENTREGA)t+='📦 Saída para entrega: '+k(r.ENTREGA)+'\n';
+  if(r.TROCA)t+='🔁 Trocas: '+k(r.TROCA)+'\n';
   if(r.BRINDE)t+='🎁 Brindes: '+k(r.BRINDE)+'\n';
   if(r.AJUSTE)t+='⚖️ Ajuste da conferência: '+(r.AJUSTE>0?'+':'')+num(r.AJUSTE)+' kg\n';
-  const vs=Object.keys(pv);if(vs.length){t+='\n*Vendedores*\n';vs.forEach(v=>t+='• '+v+': levou '+num(pv[v].s)+', voltou '+num(pv[v].r)+(pv[v].b?', brinde '+num(pv[v].b):'')+' → vendeu '+num(pv[v].v)+' kg\n')}
-  const cs=Object.keys(pc);if(cs.length){t+='\n*Entregas*\n';cs.forEach(c=>t+='• '+c+': '+num(pc[c].e)+' kg\n')}
+  const vs=Object.keys(pv);if(vs.length){t+='\n*Vendedores*\n';vs.forEach(v=>t+='• '+v+': levou '+num(pv[v].s)+', voltou '+num(pv[v].r)+(pv[v].b?', brinde '+num(pv[v].b):'')+' → vendeu '+num(pv[v].v)+' kg ('+R$(pv[v].rev)+')\n')}
+  const cs=Object.keys(pc);if(cs.length){t+='\n*Entregas*\n';cs.forEach(c=>t+='• '+c+': '+num(pc[c].e)+' kg ('+R$(pc[c].rev)+')\n')}
   t+='\n📦 *Saldo no fim do dia: '+k(r.fim)+'*';
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')}
 function mudaDia(n){const d=new Date(dia+'T12:00:00');d.setDate(d.getDate()+n);dia=d.toLocaleDateString('sv');render()}
@@ -373,13 +390,13 @@ const DSEM=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 function addDias(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toLocaleDateString('sv')}
 function periodo(de,ate){
   const dias=[];for(let d=de,i=0;d<=ate&&i<400;i++){dias.push(d);d=addDias(d,1)}
-  const g=grupos();
+  const g=grupos(),som=(L,f)=>L.reduce((a,m)=>a+f(m),0);
   const R=dias.map(d=>{const r=resumo(d),L=g[d]||[];
-    let s=r.SAIDA,rt=r.RETORNO,b=r.BRINDE,v=r.vend,e=r.ENTREGA;
-    if(REL.vend){const f=dia_(L.filter(m=>(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa===REL.vend));s=f.SAIDA;rt=f.RETORNO;b=f.BRINDE;v=f.vend}
-    if(REL.cli)e=L.filter(m=>m.tipo==='ENTREGA'&&m.pessoa===REL.cli).reduce((a,m)=>a+m.kg,0);
-    return{d,ant:r.ant,p:r.PRODUCAO,s,rt,b,v,e,sv:v+e+b,aj:r.AJUSTE,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.BRINDE+(r.AJUSTE?1:0)}});
-  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,b:a.b+r.b,v:a.v+r.v,e:a.e+r.e}),{p:0,s:0,rt:0,b:0,v:0,e:0});
+    let s=r.SAIDA,rt=r.RETORNO,b=r.BRINDE,v=r.vend,e=r.ENTREGA,t=r.TROCA,fv=r.fatV,fe=r.fatE;
+    if(REL.vend){const f=dia_(L.filter(m=>(m.tipo==='SAIDA'||m.tipo==='RETORNO'||m.tipo==='BRINDE')&&m.pessoa===REL.vend));s=f.SAIDA;rt=f.RETORNO;b=f.BRINDE;v=f.vend;fv=f.fatV;fe=0;t=0}
+    if(REL.cli){const Lc=L.filter(m=>m.pessoa===REL.cli),E=Lc.filter(m=>m.tipo==='ENTREGA');e=som(E,m=>m.kg);t=som(Lc.filter(m=>m.tipo==='TROCA'),m=>m.kg);fe=som(E,m=>m.kg*(m.preco||preco()));if(!REL.vend)fv=0}
+    return{d,ant:r.ant,p:r.PRODUCAO,s,rt,b,v,e,t,fat:fv+fe,sv:v+e+b+t,aj:r.AJUSTE,fim:r.fim,mov:r.PRODUCAO+r.SAIDA+r.RETORNO+r.ENTREGA+r.SALDO+r.BRINDE+r.TROCA+(r.AJUSTE?1:0)}});
+  const T0=R.reduce((a,r)=>({p:a.p+r.p,s:a.s+r.s,rt:a.rt+r.rt,b:a.b+r.b,v:a.v+r.v,e:a.e+r.e,t:a.t+r.t,fat:a.fat+r.fat}),{p:0,s:0,rt:0,b:0,v:0,e:0,t:0,fat:0});
   return{dias,R,T0}}
 function delta(a,b){if(!b)return a>0?'<small class="up">novo no período</small>':'<small>&nbsp;</small>';const p=(a-b)/b*100;
   if(Math.abs(p)<0.5)return'<small>igual ao período anterior</small>';
@@ -407,15 +424,17 @@ function telaDash(){
   const wd=DSEM.map(()=>({t:0,n:0}));R.forEach(r=>{const w=new Date(r.d+'T12:00:00').getDay();wd[w].t+=r.sv;wd[w].n++});
   const wm=wd.map(x=>x.n?x.t/x.n:0),wmax=Math.max(0,...wm),wbest=wm.indexOf(wmax);
   const ins=[];const ajT=R.reduce((a,r)=>a+r.aj,0);
+  const Lt=D.filter(m=>m.tipo==='TROCA'&&m.data>=de&&m.data<=ate&&(!REL.cli||m.pessoa===REL.cli)),mt={};Lt.forEach(m=>{const k=MOTIVOS.find(x=>(m.obs||'').startsWith(x))||'Outro';mt[k]=(mt[k]||0)+m.kg});
   if(bp)ins.push(`🏭 Maior produção: <b>${num(bp.p)} kg</b> em ${br(bp.d)}.`);
   if(bv)ins.push(`💰 Dia que mais saiu goma: <b>${num(bv.sv)} kg</b> em ${br(bv.d)}.`);
   if(T0.s)ins.push(`↩️ Os vendedores devolveram <b>${pct(T0.rt/T0.s*100)}%</b> do que levaram.`);
   if(cobre!==null)ins.push(`📦 O saldo atual dura cerca de <b>${d1(cobre)} dias</b>, no ritmo de saída deste período.`);
   if(wmax>0&&n>=7)ins.push(`📅 ${DSEM[wbest]} é o dia da semana que mais sai goma (média de ${num(wmax)} kg).`);
   if(ajT!==0)ins.push(`⚖️ Nas conferências do estoque, o que tinha de verdade ficou <b>${num(Math.abs(ajT))} kg ${ajT<0?'abaixo':'acima'}</b> do que o sistema mostrava.`);
+  if(Lt.length){const top=Object.keys(mt).sort((a,b)=>mt[b]-mt[a])[0];ins.push(`🔁 Trocas no período: <b>${num(T0.t||Lt.reduce((a,m)=>a+m.kg,0))} kg</b>. Motivo mais comum: <b>${top}</b> (${num(mt[top])} kg).`)}
   if(T0.b>0)ins.push(`🎁 Brindes no período: <b>${num(T0.b)} kg</b>${T0.p?' ('+pct(T0.b/T0.p*100)+'% do que foi produzido)':''}.`);
   const bk=n<=31?1:7,B=[];for(let i=0;i<R.length;i+=bk){const g=R.slice(i,i+bk),sm=k=>g.reduce((a,r)=>a+r[k],0);B.push({lab:curto(g[0].d),p:sm('p'),sv:sm('sv'),fim:g[g.length-1].fim})}
-  const parts=[{l:'Vendido pelos vendedores',v:T0.v,c:COR.v},{l:'Entregas a clientes',v:T0.e,c:COR.e},{l:'Brindes',v:T0.b,c:COR.x}].filter(p=>p.v>0);
+  const parts=[{l:'Vendido pelos vendedores',v:T0.v,c:COR.v},{l:'Entregas a clientes',v:T0.e,c:COR.e},{l:'Brindes',v:T0.b,c:COR.x},{l:'Trocas',v:T0.t,c:COR.t}].filter(p=>p.v>0);
   const key={data:'d',prod:'p',vend:'v',ent:'e',saldo:'fim'}[REL.ord];
   const linhas=R.filter(r=>r.mov>0).sort((a,b)=>REL.ord==='data'?(a.d<b.d?-1:1):b[key]-a[key]);
   const Lp=D.filter(m=>m.data>=de&&m.data<=ate),pv=porVendDias(de,ate),pc=porPessoa(Lp,['ENTREGA']);
@@ -430,13 +449,14 @@ function telaDash(){
   <div class="onlyprint"><h2 style="margin:0">Produção Divina Goma: relatório gerencial</h2><div>Período: ${br(de)} a ${br(ate)}${REL.vend?' · Vendedor: '+esc(REL.vend):''}${REL.cli?' · Cliente: '+esc(REL.cli):''}</div></div>
   <div class="lbl" style="margin:0 4px 8px">${br(de)} a ${br(ate)}${REL.vend||REL.cli?' · filtro ativo (vale para saídas, retornos e entregas)':''}</div>
   <div class="tiles">${tile('🏭','Produzido',T0.p,delta(T0.p,P.p))}${tile('💰','Vendido pelos vendedores',T0.v,delta(T0.v,P.v))}${tile('📦','Entregas a clientes',T0.e,delta(T0.e,P.e))}${tile('📊','Saldo no fim do período',saldoFim,'<small>&nbsp;</small>')}</div>
-  ${preco()?`<div class="tile" style="margin-bottom:12px"><div class="ic">💲</div><span>Faturamento estimado: (vendido + entregas) × ${R$(preco())} por kg</span><b>${R$((T0.v+T0.e)*preco())}</b><small>Estimativa com um preço único. O valor exato está no controle de caixa.</small></div>`:''}
+  ${T0.fat>0?`<div class="tile" style="margin-bottom:12px"><div class="ic">💲</div><span>Faturamento estimado (pelos preços lançados nas saídas)</span><b>${R$(T0.fat)}</b><small>Vendedores: vendido × preço da saída · Entregas: kg × preço</small></div>`:''}
   ${ins.length?`<div class="card"><h3>💡 O que os números dizem</h3>${ins.map(t=>`<div class="ins">${t}</div>`).join('')}</div>`:''}
   <div class="card"><h3>Produção, saídas e saldo${bk>1?' (por semana)':''}</h3>${R.length?svgPrincipal(B):''}<div class="leg"><span><i style="background:${COR.p}"></i>Produzido</span><span><i style="background:${COR.v}"></i>Saiu (vendido + entregas)</span><span><i style="background:${COR.s}"></i>Saldo final</span></div></div>
   ${parts.length?`<div class="card"><h3>Para onde foi a goma</h3>${svgDonut(parts)}</div>`:''}
+  ${Lt.length?`<div class="card"><h3>🔁 Trocas por motivo (kg)</h3>${Object.keys(mt).sort((a,b)=>mt[b]-mt[a]).map(k=>`<div class="hb"><span style="width:110px">${k}</span><div class="t"><i style="width:${mt[k]/Math.max(...Object.values(mt))*100}%;background:${COR.t}"></i></div><b>${num(mt[k])}</b></div>`).join('')}</div>`:''}
   ${wmax>0?`<div class="card"><h3>Saída média por dia da semana (kg)</h3>${[1,2,3,4,5,6,0].map(w=>`<div class="hb"><span>${DSEM[w].slice(0,3)}</span><div class="t"><i style="width:${wm[w]/wmax*100}%;background:${w===wbest?COR.v:COR.p}"></i></div><b>${num(wm[w])}</b></div>`).join('')}</div>`:''}
-  <div class="card"><h3>Vendedores</h3>${vs.length?vs.map(v=>{const x=pv[v].v;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%;background:${COR.v}"></i></div><b>${num(x)} kg<br><small style="font-weight:400">voltou ${pv[v].s?pct(pv[v].r/pv[v].s*100):0}%${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}${preco()?' · '+R$(x*preco()):''}</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
-  <div class="card"><h3>Clientes (entregas)</h3>${cs.length?cs.map(c=>`<div class="hb"><span>${esc(c)}</span><div class="t"><i style="width:${pc[c].e/mc*100}%;background:${COR.e}"></i></div><b>${num(pc[c].e)} kg</b></div>`).join(''):'<div class="vazio">Sem entregas no período</div>'}</div>
+  <div class="card"><h3>Vendedores</h3>${vs.length?vs.map(v=>{const x=pv[v].v;return`<div class="hb"><span>${esc(v)}</span><div class="t"><i style="width:${Math.max(0,x)/mv*100}%;background:${COR.v}"></i></div><b>${num(x)} kg<br><small style="font-weight:400">voltou ${pv[v].s?pct(pv[v].r/pv[v].s*100):0}%${pv[v].b?' · brinde '+num(pv[v].b)+' kg':''}${pv[v].rev>0?' · '+R$(pv[v].rev):''}</small></b></div>`}).join(''):'<div class="vazio">Sem saídas no período</div>'}</div>
+  <div class="card"><h3>Clientes (entregas)</h3>${cs.length?cs.map(c=>`<div class="hb"><span>${esc(c)}</span><div class="t"><i style="width:${pc[c].e/mc*100}%;background:${COR.e}"></i></div><b>${num(pc[c].e)} kg<br><small style="font-weight:400">${R$(pc[c].rev)}</small></b></div>`).join(''):'<div class="vazio">Sem entregas no período</div>'}</div>
   <div class="card"><details><summary>📋 Ver dia a dia</summary><div class="chips" style="margin:6px 0 10px">${ord('data','Data')}${ord('prod','Maior produção')}${ord('vend','Mais vendeu')}${ord('ent','Maior entrega')}${ord('saldo','Maior saldo')}</div>
   ${linhas.length?`<div style="overflow-x:auto"><table style="font-size:12px"><tr><th>Dia</th><th class="r">Produziu</th><th class="r">Saiu</th><th class="r">Voltou</th><th class="r">Brinde</th><th class="r">Entregas</th><th class="r">Saldo</th></tr>`+linhas.map(r=>`<tr><td>${curto(r.d)}</td><td class="r">${num(r.p)}</td><td class="r">${num(r.s)}</td><td class="r">${num(r.rt)}</td><td class="r">${num(r.b)}</td><td class="r">${num(r.e)}</td><td class="r"><b>${num(r.fim)}</b></td></tr>`).join('')+`<tr><td><b>Total</b></td><td class="r"><b>${num(T0.p)}</b></td><td class="r"><b>${num(T0.s)}</b></td><td class="r"><b>${num(T0.rt)}</b></td><td class="r"><b>${num(T0.b)}</b></td><td class="r"><b>${num(T0.e)}</b></td><td></td></tr></table></div>`:'<div class="vazio">Nenhum movimento neste período</div>'}</details></div>`}
 
@@ -472,10 +492,7 @@ function telaEnvio(){const m=manual();if(!GS&&!getUrl())return'';
 function telaSaldoPreco(){return`<div class="card"><h3>⚖️ Saldo inicial do estoque</h3>
   <div class="lbl" style="margin-top:0">Use <b>uma vez</b>, quando for começar com os dados reais: conte quanto tem de goma agora e lance aqui.</div>
   <div class="row"><input type="number" inputmode="decimal" id="si" placeholder="kg em estoque"><input type="date" id="sid" value="${hoje()}"></div>
-  <div style="height:8px"></div><button class="save" style="background:#0f766e;padding:13px;font-size:16px" onclick="lancaSaldoInicial()">Lançar saldo inicial</button></div>
-  <div class="card"><h3>💲 Preço do quilo</h3>
-  <div class="lbl" style="margin-top:0">Só para <b>estimar o faturamento</b> nos relatórios. Deixe vazio ou 0 para esconder.</div>
-  <input type="text" inputmode="decimal" id="pr" value="${String(preco()).replace('.',',')}" onchange="salvaPreco(this.value)"></div>`}
+  <div style="height:8px"></div><button class="save" style="background:#0f766e;padding:13px;font-size:16px" onclick="lancaSaldoInicial()">Lançar saldo inicial</button></div>`}
 function salvaPreco(v){try{localStorage.gomaPreco=String(v).replace(',','.')}catch(e){}toast('Preço salvo: '+R$(preco()),2500)}
 async function lancaSaldoInicial(){const kg=parseFloat(String(document.getElementById('si').value).replace(',','.')),d=document.getElementById('sid').value||hoje();
   if(!(kg>0)){toast('Digite quantos kg tem em estoque',3000);return}
@@ -516,7 +533,7 @@ async function lerArquivo(inp){const f=inp.files[0];if(!f)return;let b;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(GS||getUrl())&&!document.getElementById('modal').style.display.includes('flex')){BASE_OK=false;carregar()}});
 window.onbeforeprint=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='enviar'){enviarPend();return}view=b.dataset.v;render()});
-migraLocal();if(GS||getUrl()){BASE=norm(cacheGet('gomaBase',[]));refazD();CAD=cadMerge(cacheGet('gomaCadBase',{vendedor:[],cliente:[]}))}
+migraLocal();if(GS||getUrl()){BASE=norm(cacheGet('gomaBase',[]));refazD();CAD=cadMerge(cacheGet('gomaCadBase',{vendedor:[],cliente:[],preco:[]}))}
 render();carregar();
 </script>
 </body>
